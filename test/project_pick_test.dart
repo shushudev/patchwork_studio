@@ -118,4 +118,31 @@ void main() {
     await _tapText(tester, '밑그림 그리러 가기');
     expect(find.text('나의 지갑'), findsOneWidget);
   });
+
+  for (final (size, textScale) in const [
+    (Size(1133, 744), 2.0),
+    (Size(402, 874), 1.0),
+  ]) {
+    testWidgets('$size, 글자 $textScale배에서도 입력 창 버튼이 넘치지 않는다', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await _openApp(tester, size: size);
+      await _tapText(tester, '지갑');
+
+      final dialog = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      for (final label in ['다시 고를래요', '밑그림 그리러 가기']) {
+        final button = tester.getRect(find.text(label));
+        expect(button.left, greaterThanOrEqualTo(dialog.left));
+        expect(button.right, lessThanOrEqualTo(dialog.right));
+        expect(button.bottom, lessThanOrEqualTo(dialog.bottom));
+      }
+    });
+  }
 }

@@ -115,14 +115,16 @@ class _ProjectSetupDialogState extends State<ProjectSetupDialog> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(32, 12, 32, 24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              // 자리가 모자라면 버튼을 위아래로 놓는다.
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 8,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
                     child: const Text('다시 고를래요'),
                   ),
-                  const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _submit,
                     child: const Text('밑그림 그리러 가기'),
