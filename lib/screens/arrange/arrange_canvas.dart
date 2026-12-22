@@ -156,6 +156,7 @@ class ArrangePainter extends CustomPainter {
     required this.hoverKey,
     required this.bounceKey,
     required this.bounce,
+    this.softOutline = false,
   }) : super(repaint: bounce);
 
   final SketchViewport view;
@@ -170,6 +171,15 @@ class ArrangePainter extends CustomPainter {
   final String? hoverKey;
   final String? bounceKey;
   final Animation<double> bounce;
+
+  /// 바느질 화면처럼 실을 올릴 때는 조각 둘레 연필 선을 가늘고 옅게 그린다.
+  final bool softOutline;
+
+  static final _softStroke = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1
+    ..strokeJoin = StrokeJoin.round
+    ..color = AppColors.pencil.withValues(alpha: 0.35);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -211,7 +221,7 @@ class ArrangePainter extends CustomPainter {
           );
         }
       }
-      canvas.drawPath(path, pencilStroke);
+      canvas.drawPath(path, softOutline ? _softStroke : pencilStroke);
       canvas.restore();
     }
 
@@ -226,7 +236,7 @@ class ArrangePainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round,
       );
     }
-    canvas.drawRect(rect, frameStroke);
+    canvas.drawRect(rect, softOutline ? _softStroke : frameStroke);
   }
 
   @override

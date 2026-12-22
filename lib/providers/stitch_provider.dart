@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/stitch_catalog.dart';
 import '../geometry/edge_finder.dart';
 import '../models/stitch_choice.dart';
+import '../painters/patch_stitches.dart';
 import 'pieces_provider.dart';
 import 'project_provider.dart';
 
@@ -53,8 +54,17 @@ class StitchTarget {
 bool canUse(StitchStyle style, PatchEdge edge) =>
     style.info.group == StitchGroup.decorative || edge.kind == EdgeKind.seam;
 
+/// 땀 간격은 도감 기본값의 이 배수 사이에서만 바꾼다.
+const minSpacingScale = 0.5;
+const maxSpacingScale = 2.0;
+
 class StitchState {
-  const StitchState({this.choices = const {}, this.target, this.piece});
+  const StitchState({
+    this.choices = const {},
+    this.target,
+    this.piece,
+    this.view = StitchView.outside,
+  });
 
   /// 변의 key마다 정한 바느질. 이음선도 변이 하나라 한 번만 들어간다.
   final Map<String, StitchChoice> choices;
@@ -62,6 +72,21 @@ class StitchState {
 
   /// 마지막으로 손댄 조각("이 조각의 모든 변"에 쓴다).
   final String? piece;
+
+  /// 겉에서 보는지, 안쪽에서 보는지.
+  final StitchView view;
+
+  StitchState copyWith({
+    Map<String, StitchChoice>? choices,
+    StitchTarget? Function()? target,
+    String? piece,
+    StitchView? view,
+  }) => StitchState(
+    choices: choices ?? this.choices,
+    target: target == null ? this.target : target(),
+    piece: piece ?? this.piece,
+    view: view ?? this.view,
+  );
 }
 
 final stitchProvider = NotifierProvider<StitchNotifier, StitchState>(
@@ -76,11 +101,49 @@ class StitchNotifier extends Notifier<StitchState> {
   }
 
   /// 같은 대상을 다시 고르면 고르기를 푼다. [piece]는 손댄 조각.
-  void select(StitchTarget? target, {String? piece}) => state = StitchState(
-    choices: state.choices,
-    target: target == state.target ? null : target,
-    piece: piece ?? state.piece,
+  void select(StitchTarget? target, {String? piece}) => state = state.copyWith(
+    target: () => target == state.target ? null : target,
+    piece: piece,
   );
+
+  void setView(StitchView view) => state = state.copyWith(view: view);
+
+  /// 저장해 둔 바느질로 되살린다.
+  void restore(Map<String, StitchChoice> choices) =>
+      state = StitchState(choices: choices);
+
+  /// 고른 대상 가운데 바느질을 정한 변의 실 색을 바꾼다.
+  void setThreadColor(int color) =>
+      _update((choice) => _with(choice, threadColor: color));
+
+  /// 고른 대상 가운데 바느질을 정한 변의 땀 간격을 각 바느질 기본값의 [scale]배로.
+  void setSpacingScale(double scale) {
+    final s = scale.clamp(minSpacingScale, maxSpacingScale);
+    _update(
+      (choice) => _with(choice, spacingMm: choice.style.info.spacingMm * s),
+    );
+  }
+
+  static StitchChoice _with(
+    StitchChoice choice, {
+    int? threadColor,
+    double? spacingMm,
+  }) => StitchChoice(
+    style: choice.style,
+    threadColor: threadColor ?? choice.threadColor,
+    spacingMm: spacingMm ?? choice.spacingMm,
+  );
+
+  void _update(StitchChoice Function(StitchChoice) change) {
+    final target = state.target;
+    if (target == null) return;
+    final choices = {...state.choices};
+    for (final edge in target.edgesIn(ref.read(edgesProvider))) {
+      final choice = choices[edge.key];
+      if (choice != null) choices[edge.key] = change(choice);
+    }
+    state = state.copyWith(choices: choices);
+  }
 
   /// 고른 대상의 변에 [style]을 정한다. null이면 지운다.
   /// 쓸 수 없는 변(테두리에 이음 방식)은 건너뛴다. 정한 변 수를 돌려준다.
@@ -106,7 +169,7 @@ class StitchNotifier extends Notifier<StitchState> {
         count++;
       }
     }
-    state = StitchState(choices: choices, target: target, piece: state.piece);
+    state = state.copyWith(choices: choices);
     return count;
   }
 }

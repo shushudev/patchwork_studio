@@ -69,6 +69,15 @@ class SketchNotifier extends Notifier<SketchState> {
 
   void toggleGrid() => state = state.copyWith(showGrid: !state.showGrid);
 
+  /// 저장해 둔 선으로 되살린다(되돌리기 기록은 비운다).
+  void restore(List<SketchLine> lines) {
+    _nextId = lines.fold(
+      0,
+      (next, line) => line.id >= next ? line.id + 1 : next,
+    );
+    state = SketchState(lines: List.unmodifiable(lines));
+  }
+
   void addLine(Segment segment) => _change([
     ...state.lines,
     SketchLine.straight(id: _nextId++, segment: segment),

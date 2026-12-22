@@ -8,7 +8,14 @@ import 'package:patchwork_studio/app/app.dart';
 import 'package:patchwork_studio/data/stitch_catalog.dart';
 import 'package:patchwork_studio/painters/stitch_painter.dart';
 import 'package:patchwork_studio/providers/stitch_provider.dart';
+import 'package:patchwork_studio/geometry/edge_finder.dart';
+import 'package:patchwork_studio/geometry/face_finder.dart';
+import 'package:patchwork_studio/geometry/segment.dart';
+import 'package:patchwork_studio/models/stitch_choice.dart';
+import 'package:patchwork_studio/painters/patch_stitches.dart';
+import 'package:patchwork_studio/screens/arrange/arrange_canvas.dart';
 import 'package:patchwork_studio/screens/stitch/stitch_edge_painter.dart';
+import 'package:patchwork_studio/widgets/paper_view.dart';
 import 'package:patchwork_studio/screens/stitch/stitch_guide_sheet.dart';
 import 'package:patchwork_studio/screens/stitch/stitch_screen.dart';
 
@@ -196,8 +203,7 @@ void main() {
     Future<void> tapPaper(WidgetTester tester, double x, double y) async {
       final paper = find.byKey(const Key('stitch-paper'));
       final painter =
-          tester.widget<CustomPaint>(paper).foregroundPainter!
-              as StitchEdgePainter;
+          tester.widget<CustomPaint>(paper).painter! as ArrangePainter;
       await tester.tapAt(
         tester.getTopLeft(paper) + painter.view.toScreen(Point(x, y)),
       );
@@ -237,6 +243,103 @@ void main() {
       expect(find.text('바느질을 정한 변 1 / 12'), findsOneWidget);
     });
 
+    testWidgets('변을 고르기만 하면 바느질 겹은 다시 그리지 않는다', (tester) async {
+      await openStitch(tester);
+      StitchEdgePainter layer() =>
+          tester
+                  .widget<CustomPaint>(find.byKey(const Key('stitch-layer')))
+                  .painter!
+              as StitchEdgePainter;
+      await tester.tap(find.byKey(const Key('stitch-all-borders')));
+      await tester.pumpAndSettle();
+      final before = layer();
+      await tapPaper(tester, 22.2, 10);
+      expect(layer().shouldRepaint(before), isFalse);
+
+      await choose(tester, StitchStyle.chain);
+      expect(layer().shouldRepaint(before), isTrue);
+    });
+
+    testWidgets('실 색과 땀 간격은 바느질을 정한 변에만 들어가고, 종류를 바꿔도 색은 남는다', (tester) async {
+      await openStitch(tester);
+      // 테두리만 블랭킷으로 정하고, 이음선은 비워 둔다.
+      await tester.tap(find.byKey(const Key('stitch-all-borders')));
+      await tester.pumpAndSettle();
+      await choose(tester, StitchStyle.blanket);
+
+      await tapPaper(tester, 11, 11); // ①: 테두리 2 + 이음선 2
+      Future<void> tapKey(String key) async {
+        final f = find.byKey(Key(key));
+        await tester.ensureVisible(f);
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tapKey('thread-6'); // 러스트
+      final rust = threadColors[6].color;
+      final choices = state(tester).choices.values;
+      expect(choices.where((c) => c.threadColor == rust), hasLength(2));
+      expect(
+        state(tester).choices,
+        hasLength(8),
+        reason: '빈 이음선에는 아무것도 생기지 않는다',
+      );
+
+      // 땀 간격: 끝까지 밀어도 기본의 2배를 넘지 않는다.
+      final slider = find.byKey(const Key('stitch-spacing'));
+      await tester.ensureVisible(slider);
+      await tester.drag(slider, const Offset(400, 0));
+      await tester.pumpAndSettle();
+      final wide = state(
+        tester,
+      ).choices.values.where((c) => c.threadColor == rust);
+      for (final c in wide) {
+        expect(
+          c.spacingMm,
+          closeTo(StitchStyle.blanket.info.spacingMm * 2, 1e-9),
+        );
+      }
+      expect(find.text('땀 간격 · 10mm'), findsOneWidget);
+      await tester.drag(slider, const Offset(-800, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('땀 간격 · 2.5mm'), findsOneWidget);
+
+      // 종류를 바꾸면 간격은 새 바느질 기본값, 실 색은 그대로.
+      await choose(tester, StitchStyle.feather);
+      final feather = state(
+        tester,
+      ).choices.values.where((c) => c.style == StitchStyle.feather);
+      // 겉 장식이라 ①의 빈 이음선 둘에도 새로 들어간다(기본 실 색).
+      expect(feather, hasLength(4));
+      expect(feather.where((c) => c.threadColor == rust), hasLength(2));
+      expect(
+        feather.every((c) => c.spacingMm == StitchStyle.feather.info.spacingMm),
+        isTrue,
+      );
+    });
+
+    testWidgets('안쪽에서 보기로 바꾸면 바느질 겹을 다시 그리고 꼬리표가 붙는다', (tester) async {
+      await openStitch(tester);
+      StitchEdgePainter layer() =>
+          tester
+                  .widget<CustomPaint>(find.byKey(const Key('stitch-layer')))
+                  .painter!
+              as StitchEdgePainter;
+      final before = layer();
+      expect(before.side, StitchView.outside);
+      expect(find.text('안쪽에서 본 모습'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('stitch-view-inside')));
+      await tester.pumpAndSettle();
+      expect(layer().side, StitchView.inside);
+      expect(layer().shouldRepaint(before), isTrue);
+      expect(find.text('안쪽에서 본 모습'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('stitch-view-outside')));
+      await tester.pumpAndSettle();
+      expect(find.text('안쪽에서 본 모습'), findsNothing);
+    });
+
     testWidgets('모든 테두리를 한꺼번에 정하고, 한 조각의 변만 지운다', (tester) async {
       await openStitch(tester);
       await tester.tap(find.byKey(const Key('stitch-all-borders')));
@@ -260,13 +363,80 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('바느질을 정한 변 6 / 12'), findsOneWidget);
 
+      await tester.ensureVisible(find.byKey(const Key('stitch-all-seams')));
       await tester.tap(find.byKey(const Key('stitch-all-seams')));
       await tester.pumpAndSettle();
       expect(target(tester), '모든 이음선 · 4개');
       await tapPaper(tester, 44.9, 40); // ④의 테두리 변을 누르면 ④가 손댄 조각이 된다.
+      await tester.ensureVisible(find.byKey(const Key('stitch-all-piece')));
       await tester.tap(find.byKey(const Key('stitch-all-piece')));
       await tester.pumpAndSettle();
       expect(target(tester), '④의 모든 변 · 4개');
+    });
+  });
+
+  group('조각 위에 바느질 그리기', () {
+    final faces = findFaces(
+      width: 40,
+      height: 20,
+      lines: const [Segment(Point(20, 0), Point(20, 20))],
+    ).faces;
+    final edges = findEdges(faces);
+    final byKey = {for (final face in faces) face.key: face};
+
+    test('테두리에서는 한쪽으로 꽂히는 바느질이 늘 조각 안쪽을 향한다', () {
+      for (final edge in edges.where((e) => e.kind == EdgeKind.border)) {
+        final face = byKey[edge.pieceKeys.single]!;
+        final side = insideSide(edge, face);
+        // side 쪽 법선으로 조금 나간 점이 조각 안에 있어야 한다.
+        final a = edge.points[0], b = edge.points[1];
+        final d = (b - a) * (1 / a.distanceTo(b));
+        final probe = Point(
+          (a.x + b.x) / 2 - d.y * side * 0.5,
+          (a.y + b.y) / 2 + d.x * side * 0.5,
+        );
+        expect(face.contains(probe), isTrue, reason: edge.key);
+      }
+    });
+
+    test('같은 변 이름표는 늘 같은 시드', () {
+      for (final edge in edges) {
+        expect(
+          stitchSeed(edge.key),
+          stitchSeed(String.fromCharCodes(edge.key.codeUnits)),
+        );
+      }
+      expect({
+        for (final edge in edges) stitchSeed(edge.key),
+      }, hasLength(edges.length));
+    });
+
+    test('작품이 커도 땀 간격은 화면에서 최소 크기 이상', () {
+      // 이불(150×200)을 600px에 그리면 1cm가 3px.
+      expect(stitchPxPerMm(3, 5) * 5, greaterThanOrEqualTo(minStitchSpacingPx));
+      // 쿠션 커버처럼 크게 보이면 실제 비율 그대로.
+      expect(stitchPxPerMm(15, 5), 1.5);
+    });
+
+    test('열두 가지 바느질을 이음선과 테두리에 겉·안으로 그려도 오류가 없다', () {
+      for (final side in StitchView.values) {
+        for (final style in StitchStyle.values) {
+          for (final scale in [3.0, 15.0]) {
+            final recorder = ui.PictureRecorder();
+            paintPatchStitches(
+              Canvas(recorder),
+              view: SketchViewport(scale: scale, origin: Offset.zero),
+              edges: edges,
+              choices: {
+                for (final edge in edges) edge.key: StitchChoice.of(style),
+              },
+              faces: byKey,
+              side: side,
+            );
+            recorder.endRecording().dispose();
+          }
+        }
+      }
     });
   });
 }

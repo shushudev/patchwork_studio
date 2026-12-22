@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app.dart';
 import '../../app/theme/vintage_colors.dart';
 import '../../app/theme/vintage_text.dart';
 import '../../data/stitch_catalog.dart';
 import '../../geometry/edge_finder.dart';
 import '../../models/project.dart';
+import '../../models/stitch_choice.dart';
+import '../../painters/patch_stitches.dart';
 import '../../providers/arrange_provider.dart';
 import '../../providers/fabric_provider.dart';
 import '../../providers/pieces_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/stitch_provider.dart';
 import '../../widgets/felt/felt_button.dart';
+import '../../widgets/felt/felt_patch.dart';
+import '../../widgets/felt/sewn_label.dart';
 import '../../widgets/paper_background.dart';
 import '../../widgets/paper_view.dart';
 import '../../widgets/screen_header.dart';
@@ -36,7 +41,22 @@ class StitchScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
             child: Column(
               children: [
-                ScreenHeader(backLabel: '천 대 보기', project: project),
+                ScreenHeader(
+                  backLabel: '천 대 보기',
+                  project: project,
+                  actions: [
+                    const _ViewToggle(),
+                    const SizedBox(width: 10),
+                    FeltButton(
+                      key: const Key('go-preview'),
+                      label: '완성 보기',
+                      icon: Icons.auto_awesome_rounded,
+                      color: VintageColors.sage,
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.preview),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Expanded(
                   child: Row(
@@ -174,76 +194,90 @@ class _StitchPanel extends ConsumerWidget {
     return FeltPanel(
       seed: 77,
       padding: const EdgeInsets.fromLTRB(22, 18, 14, 18),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(right: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Expanded(child: Text('바느질', style: VintageText.heading)),
-                IconButton(
-                  key: const Key('stitch-guide'),
-                  tooltip: '바느질 도감',
-                  onPressed: () => showStitchGuide(context),
-                  icon: const Icon(Icons.info_outline_rounded),
-                ),
-              ],
-            ),
-            Text(
-              describe(target, targetEdges, numbers),
-              key: const Key('stitch-target'),
-              style: VintageText.handNote.copyWith(fontSize: 19),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                bulk(
-                  '이 조각의 모든 변',
-                  stitch.piece == null || !numbers.containsKey(stitch.piece)
-                      ? null
-                      : StitchTarget.piece(stitch.piece!),
-                  'stitch-all-piece',
-                ),
-                bulk(
-                  '모든 이음선',
-                  const StitchTarget.allSeams(),
-                  'stitch-all-seams',
-                ),
-                bulk(
-                  '모든 테두리',
-                  const StitchTarget.allBorders(),
-                  'stitch-all-borders',
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            group('조각 잇기', StitchGroup.seam),
-            const SizedBox(height: 14),
-            group('겉 꾸미기', StitchGroup.decorative),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const Key('stitch-clear'),
-                onPressed:
-                    targetEdges.any((e) => stitch.choices.containsKey(e.key))
-                    ? () => notifier.apply(null)
-                    : null,
-                icon: const Icon(Icons.backspace_outlined, size: 18),
-                label: const Text('바느질 지우기'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('바느질', style: VintageText.heading)),
+              IconButton(
+                key: const Key('stitch-guide'),
+                tooltip: '바느질 도감',
+                onPressed: () => showStitchGuide(context),
+                icon: const Icon(Icons.info_outline_rounded),
+              ),
+            ],
+          ),
+          Text(
+            describe(target, targetEdges, numbers),
+            key: const Key('stitch-target'),
+            style: VintageText.handNote.copyWith(fontSize: 19),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              bulk(
+                '이 조각의 모든 변',
+                stitch.piece == null || !numbers.containsKey(stitch.piece)
+                    ? null
+                    : StitchTarget.piece(stitch.piece!),
+                'stitch-all-piece',
+              ),
+              bulk('모든 이음선', const StitchTarget.allSeams(), 'stitch-all-seams'),
+              bulk(
+                '모든 테두리',
+                const StitchTarget.allBorders(),
+                'stitch-all-borders',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // 위쪽(대상·묶음 버튼)은 고정하고, 바느질 고르기만 스크롤한다.
+          Expanded(
+            child: SingleChildScrollView(
+              key: const Key('stitch-panel-scroll'),
+              padding: const EdgeInsets.only(right: 8, top: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  group('조각 잇기', StitchGroup.seam),
+                  const SizedBox(height: 14),
+                  group('겉 꾸미기', StitchGroup.decorative),
+                  const SizedBox(height: 16),
+                  _ThreadAndSpacing(
+                    stitched: [
+                      for (final edge in targetEdges)
+                        if (stitch.choices[edge.key] case final choice?) choice,
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('stitch-clear'),
+                      onPressed:
+                          targetEdges.any(
+                            (e) => stitch.choices.containsKey(e.key),
+                          )
+                          ? () => notifier.apply(null)
+                          : null,
+                      icon: const Icon(Icons.backspace_outlined, size: 18),
+                      label: const Text('바느질 지우기'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '바느질을 정한 변 ${decided.length} / ${edges.length}',
+                    key: const Key('stitch-count'),
+                    style: VintageText.bodySmall,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              '바느질을 정한 변 ${decided.length} / ${edges.length}',
-              key: const Key('stitch-count'),
-              style: VintageText.bodySmall,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -299,35 +333,276 @@ class _StitchCanvas extends ConsumerWidget {
               notifier.select(stitch.target);
             }
           },
-          child: RepaintBoundary(
-            child: CustomPaint(
-              key: const Key('stitch-paper'),
-              size: Size.infinite,
-              painter: ArrangePainter(
-                view: view,
-                frame: frame,
-                pieces: pieces,
-                fills: {
-                  for (final piece in pieces)
-                    if (fills[piece.key] case final placement?)
-                      if (drawer.byId(placement.fabricId) case final fabric?)
-                        piece.key: (fabric: fabric, placement: placement),
-                },
-                images: drawer.images,
-                hoverKey: null,
-                bounceKey: null,
-                bounce: kAlwaysCompleteAnimation,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(
+                child: CustomPaint(
+                  key: const Key('stitch-paper'),
+                  size: Size.infinite,
+                  painter: ArrangePainter(
+                    view: view,
+                    frame: frame,
+                    pieces: pieces,
+                    fills: {
+                      for (final piece in pieces)
+                        if (fills[piece.key] case final placement?)
+                          if (drawer.byId(placement.fabricId)
+                              case final fabric?)
+                            piece.key: (fabric: fabric, placement: placement),
+                    },
+                    images: drawer.images,
+                    hoverKey: null,
+                    bounceKey: null,
+                    bounce: kAlwaysCompleteAnimation,
+                    softOutline: true,
+                  ),
+                ),
               ),
-              foregroundPainter: StitchEdgePainter(
-                view: view,
-                edges: edges,
-                choices: stitch.choices,
-                highlighted: highlighted,
+              // 바느질 겹: 정한 바느질이 바뀔 때만 다시 그린다.
+              IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    key: const Key('stitch-layer'),
+                    painter: StitchEdgePainter(
+                      view: view,
+                      edges: edges,
+                      choices: stitch.choices,
+                      side: stitch.view,
+                      faces: {
+                        for (final piece in pieces) piece.key: piece.face,
+                      },
+                    ),
+                  ),
+                ),
               ),
-            ),
+              if (stitch.view == StitchView.inside)
+                Positioned(
+                  top: 4,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: SewnLabel(
+                        seed: 5,
+                        child: Text(
+                          '안쪽에서 본 모습',
+                          style: VintageText.handNote.copyWith(fontSize: 17),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    key: const Key('stitch-highlight'),
+                    painter: EdgeHighlightPainter(
+                      view: view,
+                      edges: edges,
+                      highlighted: highlighted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
+}
+
+/// 겉에서 보기 / 안쪽에서 보기.
+class _ViewToggle extends ConsumerWidget {
+  const _ViewToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(stitchProvider.select((s) => s.view));
+    Widget option(StitchView value, String label, IconData icon) {
+      final selected = view == value;
+      final content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: VintageColors.ink),
+            const SizedBox(width: 6),
+            Text(label, style: VintageText.label.copyWith(fontSize: 17)),
+          ],
+        ),
+      );
+      return Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          key: Key('stitch-view-${value.name}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => ref.read(stitchProvider.notifier).setView(value),
+          child: selected
+              ? FeltPatch(
+                  color: Color.lerp(
+                    VintageColors.sage,
+                    VintageColors.linenLight,
+                    0.3,
+                  )!,
+                  seed: value.index + 17,
+                  padding: EdgeInsets.zero,
+                  child: content,
+                )
+              : Opacity(opacity: 0.7, child: content),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        option(StitchView.outside, '겉에서 보기', Icons.visibility_outlined),
+        const SizedBox(width: 4),
+        option(StitchView.inside, '안쪽에서 보기', Icons.flip_rounded),
+      ],
+    );
+  }
+}
+
+/// 실 색 실패와 땀 간격 슬라이더. 바느질을 정한 변에만 쓴다.
+class _ThreadAndSpacing extends ConsumerWidget {
+  const _ThreadAndSpacing({required this.stitched});
+
+  /// 고른 대상 가운데 바느질을 정한 변들의 바느질.
+  final List<StitchChoice> stitched;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(stitchProvider.notifier);
+    final enabled = stitched.isNotEmpty;
+    final colors = {for (final c in stitched) c.threadColor};
+    final current = colors.length == 1 ? colors.single : null;
+    final scales = [
+      for (final c in stitched) c.spacingMm / c.style.info.spacingMm,
+    ];
+    final scale = scales.isEmpty
+        ? 1.0
+        : (scales.reduce((a, b) => a + b) / scales.length).clamp(
+            minSpacingScale,
+            maxSpacingScale,
+          );
+    final styles = {for (final c in stitched) c.style};
+    final spacingText = !enabled
+        ? '땀 간격'
+        : styles.length == 1
+        ? '땀 간격 · ${_mm(styles.single.info.spacingMm * scale)}mm'
+        : '땀 간격 · 기본의 ${(scale * 100).round()}%';
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('실 색', style: VintageText.label.copyWith(fontSize: 17)),
+          if (!enabled) Text('바느질을 먼저 골라 주세요.', style: VintageText.bodySmall),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (var i = 0; i < threadColors.length; i++)
+                Semantics(
+                  button: true,
+                  selected: threadColors[i].color == current,
+                  label: '${threadColors[i].name} 실',
+                  child: Tooltip(
+                    message: threadColors[i].name,
+                    child: GestureDetector(
+                      key: Key('thread-$i'),
+                      onTap: enabled
+                          ? () => notifier.setThreadColor(threadColors[i].color)
+                          : null,
+                      child: CustomPaint(
+                        size: const Size(34, 44),
+                        painter: _SpoolPainter(
+                          Color(threadColors[i].color),
+                          selected: threadColors[i].color == current,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            spacingText,
+            key: const Key('stitch-spacing-label'),
+            style: VintageText.label.copyWith(fontSize: 17),
+          ),
+          Slider(
+            key: const Key('stitch-spacing'),
+            value: scale.toDouble(),
+            min: minSpacingScale,
+            max: maxSpacingScale,
+            onChanged: enabled ? notifier.setSpacingScale : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _mm(double mm) {
+    final rounded = (mm * 10).round() / 10;
+    return rounded == rounded.roundToDouble()
+        ? '${rounded.round()}'
+        : rounded.toStringAsFixed(1);
+  }
+}
+
+/// 나무 실패에 감긴 실 한 타래.
+class _SpoolPainter extends CustomPainter {
+  const _SpoolPainter(this.color, {required this.selected});
+
+  final Color color;
+  final bool selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    if (selected) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8)),
+        Paint()..color = VintageColors.dustyRose.withValues(alpha: 0.35),
+      );
+    }
+    final wood = Paint()..color = const Color(0xFFC9A77C);
+    final woodEdge = Paint()
+      ..color = const Color(0xFF8C6A48)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final body = Rect.fromLTRB(w * 0.24, h * 0.2, w * 0.76, h * 0.8);
+    // 감긴 실.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(body, const Radius.circular(3)),
+      Paint()..color = color,
+    );
+    final line = Paint()
+      ..color = Color.lerp(color, VintageColors.ink, 0.25)!
+      ..strokeWidth = 0.8;
+    for (var y = body.top + 3; y < body.bottom - 1; y += 3) {
+      canvas.drawLine(Offset(body.left, y), Offset(body.right, y - 1.2), line);
+    }
+    // 위아래 나무 테.
+    for (final top in [h * 0.08, h * 0.8]) {
+      final rim = RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.14, top, w * 0.72, h * 0.12),
+        const Radius.circular(2),
+      );
+      canvas.drawRRect(rim, wood);
+      canvas.drawRRect(rim, woodEdge);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SpoolPainter old) =>
+      old.color != color || old.selected != selected;
 }

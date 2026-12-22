@@ -11,6 +11,7 @@ import '../../widgets/screen_header.dart';
 import '../../app/theme/vintage_colors.dart';
 import '../../widgets/felt/felt_button.dart';
 import 'pattern_painter.dart';
+import 'pattern_pdf_button.dart';
 
 /// 선으로 나뉜 조각마다 번호와 실제 크기를 보여 주는 화면.
 class PatternScreen extends ConsumerStatefulWidget {
@@ -163,6 +164,8 @@ class _PiecePanel extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 10),
+            const PatternPdfButton(),
           ],
         ),
       ),

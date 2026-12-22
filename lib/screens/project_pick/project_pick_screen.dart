@@ -11,7 +11,10 @@ import '../../app/theme/vintage_colors.dart';
 import '../../app/theme/vintage_text.dart';
 import '../../app/theme/vintage_theme.dart';
 import '../../widgets/felt/linen_background.dart';
+import '../../services/storage.dart';
+import '../../widgets/felt/felt_button.dart';
 import 'project_card.dart';
+import 'saved_projects_dialog.dart';
 import 'project_setup_dialog.dart';
 
 class ProjectPickScreen extends ConsumerWidget {
@@ -78,6 +81,7 @@ class ProjectPickScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
+                      const _ContinueButton(),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -121,6 +125,25 @@ class ProjectPickScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 저장해 둔 작품이 있으면 이어서 만들 수 있다.
+class _ContinueButton extends ConsumerWidget {
+  const _ContinueButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(storeVersionProvider);
+    final count = ref.read(projectStoreProvider).count;
+    if (count == 0) return const SizedBox();
+    return FeltButton(
+      key: const Key('continue-projects'),
+      label: '이어서 만들기 · $count',
+      icon: Icons.history_rounded,
+      color: VintageColors.mustard,
+      onPressed: () => showSavedProjects(context),
     );
   }
 }

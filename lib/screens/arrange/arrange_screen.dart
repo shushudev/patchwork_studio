@@ -16,6 +16,7 @@ import '../../app/theme/vintage_colors.dart';
 import '../../widgets/felt/felt_button.dart';
 import '../../widgets/felt/felt_dialog.dart';
 import 'arrange_canvas.dart';
+import 'plan_bar.dart';
 
 /// 조각마다 천을 대 보는 화면.
 class ArrangeScreen extends ConsumerWidget {
@@ -67,10 +68,18 @@ class ArrangeScreen extends ConsumerWidget {
                   ],
                 ),
                 Expanded(child: ArrangeCanvas(project: project)),
-                Text(
-                  hint,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  textAlign: TextAlign.center,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        hint,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const PlanBar(),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 const _FabricTray(),

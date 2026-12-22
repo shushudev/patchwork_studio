@@ -31,7 +31,19 @@ class Project {
     required this.kind,
     required this.widthCm,
     required this.heightCm,
+    this.id = '',
   });
+
+  /// 기기에 저장할 때 쓰는 이름표. 시작할 때 정해진다.
+  final String id;
+
+  Project withId(String id) => Project(
+    id: id,
+    name: name,
+    kind: kind,
+    widthCm: widthCm,
+    heightCm: heightCm,
+  );
 
   static const minCm = 1.0;
   static const maxCm = 300.0;
