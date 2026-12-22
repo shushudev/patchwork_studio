@@ -14,7 +14,7 @@ import 'stitch_painter.dart';
 enum StitchView { outside, inside }
 
 /// 화면에서 땀 간격이 이보다 좁으면 안 보여서, 작품이 커도 이만큼은 키워 그린다.
-const minStitchSpacingPx = 6.0;
+const minStitchSpacingPx = 10.0;
 
 /// 1mm를 화면 몇 px로 그릴지. [scale]은 1cm당 px.
 double stitchPxPerMm(double scale, double spacingMm) =>
@@ -65,6 +65,7 @@ void paintPatchStitches(
   required Map<String, Face> faces,
   StitchView side = StitchView.outside,
   double progress = 1,
+  bool showHidden = false,
 }) {
   if (progress <= 0) return;
   for (final edge in edges) {
@@ -78,6 +79,20 @@ void paintPatchStitches(
         side == StitchView.outside && style.info.group == StitchGroup.seam;
     if (hidden) {
       paintSeamCrease(canvas, path, faint: style == StitchStyle.ladder);
+      if (!showHidden) continue;
+      // 바느질을 고르는 화면에서는 숨은 땀도 흐리게 비쳐 보여 준다.
+      canvas.saveLayer(null, Paint()..color = const Color(0xA6000000));
+      paintStitch(
+        canvas,
+        path,
+        style,
+        color: Color(choice.threadColor),
+        pxPerMm: stitchPxPerMm(view.scale, choice.spacingMm),
+        spacingMm: choice.spacingMm,
+        threadWidthMm: max(style.info.threadWidthMm, 0.6),
+        seed: stitchSeed(edge.key),
+      );
+      canvas.restore();
       continue;
     }
     final face = faces[edge.pieceKeys.first];

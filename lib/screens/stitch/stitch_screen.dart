@@ -137,6 +137,15 @@ class _StitchPanel extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: VintageText.label.copyWith(fontSize: 17)),
+          if (kind == StitchGroup.seam &&
+              stitch.view == StitchView.outside &&
+              current?.info.group == StitchGroup.seam)
+            Text(
+              '이음 방식은 겉에서는 거의 안 보여서 흐리게 보여 드려요. '
+              '진짜 땀은 "안쪽에서 보기"에서 볼 수 있어요.',
+              key: const Key('stitch-hidden-hint'),
+              style: VintageText.handNote.copyWith(fontSize: 16),
+            ),
           if (kind == StitchGroup.seam && targetEdges.isNotEmpty && !hasSeam)
             Text(
               '테두리는 맞닿은 조각이 없어서 겉 장식만 쓸 수 있어요.',
@@ -359,6 +368,19 @@ class _StitchCanvas extends ConsumerWidget {
                   ),
                 ),
               ),
+              // 고른 변의 빛은 바느질 아래에 깔아서 실이 가려지지 않게 한다.
+              IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    key: const Key('stitch-highlight'),
+                    painter: EdgeHighlightPainter(
+                      view: view,
+                      edges: edges,
+                      highlighted: highlighted,
+                    ),
+                  ),
+                ),
+              ),
               // 바느질 겹: 정한 바느질이 바뀔 때만 다시 그린다.
               IgnorePointer(
                 child: RepaintBoundary(
@@ -393,18 +415,6 @@ class _StitchCanvas extends ConsumerWidget {
                     ),
                   ),
                 ),
-              IgnorePointer(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    key: const Key('stitch-highlight'),
-                    painter: EdgeHighlightPainter(
-                      view: view,
-                      edges: edges,
-                      highlighted: highlighted,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         );

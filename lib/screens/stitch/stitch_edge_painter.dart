@@ -41,6 +41,7 @@ class StitchEdgePainter extends CustomPainter {
       choices: choices,
       faces: faces,
       side: side,
+      showHidden: true,
     );
   }
 
@@ -78,8 +79,8 @@ class EdgeHighlightPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = 14
-          ..color = VintageColors.dustyRose.withValues(alpha: 0.42),
+          ..strokeWidth = 16
+          ..color = VintageColors.dustyRose.withValues(alpha: 0.5),
       );
       canvas.drawPath(
         path,

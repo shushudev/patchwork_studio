@@ -14,8 +14,8 @@ import '../../painters/patch_stitches.dart';
 import '../../services/texture_cache.dart';
 import '../../widgets/fabric_painter.dart';
 import '../../widgets/felt/texture_paint.dart';
-import '../../widgets/felt/thread_stitch.dart';
 import '../../widgets/paper_view.dart';
+import 'backdrops.dart';
 
 /// 완성 작품을 놓아 볼 자리.
 enum PreviewBackdrop {
@@ -57,25 +57,60 @@ class PreviewPainter extends CustomPainter {
   /// 질감 사진(Textures 경로 → 그림).
   final Map<String, ui.Image> textures;
 
-  /// 작품이 놓일 자리(완성 그림 안에서). 테스트와 저장에 쓴다.
-  static SketchViewport viewFor(Size size, Size frame) =>
-      SketchViewport.fit(size, frame, margin: size.shortestSide * 0.13);
+  /// 작품이 놓일 자리. 침대에서는 베개가 보이도록 이불 위쪽 아래로 내린다.
+  static SketchViewport viewFor(
+    Size size,
+    Size frame,
+    PreviewBackdrop backdrop,
+  ) {
+    final region = switch (backdrop) {
+      PreviewBackdrop.bed => Rect.fromLTRB(
+        0,
+        size.height * 0.29,
+        size.width,
+        size.height * 0.93,
+      ),
+      PreviewBackdrop.desk => Offset.zero & size,
+      PreviewBackdrop.table => Offset.zero & size,
+    };
+    final margin = switch (backdrop) {
+      PreviewBackdrop.bed => size.shortestSide * 0.07,
+      PreviewBackdrop.desk => size.shortestSide * 0.16,
+      PreviewBackdrop.table => size.shortestSide * 0.13,
+    };
+    final view = SketchViewport.fit(region.size, frame, margin: margin);
+    return SketchViewport(
+      scale: view.scale,
+      origin: view.origin + region.topLeft,
+    );
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final area = Offset.zero & size;
     canvas.clipRect(area);
+    final view = viewFor(size, frame, backdrop);
+    final work = view.origin & (frame * view.scale);
     switch (backdrop) {
       case PreviewBackdrop.desk:
-        _desk(canvas, area);
+        paintDesk(
+          canvas,
+          area,
+          work,
+          view.scale,
+          felt: textures[Textures.felt],
+        );
       case PreviewBackdrop.bed:
-        _bed(canvas, area);
+        paintBed(
+          canvas,
+          area,
+          linen: textures[Textures.linen],
+          felt: textures[Textures.felt],
+        );
       case PreviewBackdrop.table:
         _table(canvas, area);
     }
 
-    final view = viewFor(size, frame);
-    final work = view.origin & (frame * view.scale);
     // 작품을 살짝 비스듬히 내려놓는다.
     canvas
       ..save()
@@ -148,131 +183,6 @@ class PreviewPainter extends CustomPainter {
       progress: Curves.easeInOut.transform(progress.value.clamp(0, 1)),
     );
     canvas.restore();
-  }
-
-  void _desk(Canvas canvas, Rect area) {
-    paintTexturedColor(
-      canvas,
-      area,
-      color: const Color(0xFFB99A74),
-      texture: textures[Textures.felt],
-      scale: 1.3,
-      strength: 0.55,
-    );
-    // 나뭇결.
-    final random = Random(11);
-    final grain = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = const Color(0xFF6B4E33).withValues(alpha: 0.12);
-    for (
-      var y = area.top + 8.0;
-      y < area.bottom;
-      y += 14 + random.nextDouble() * 22
-    ) {
-      final path = Path()..moveTo(area.left, y);
-      for (var x = area.left; x <= area.right; x += 40) {
-        path.lineTo(x, y + sin(x / 90 + y) * 3);
-      }
-      canvas.drawPath(path, grain);
-    }
-    // 오른쪽 위에 놓인 실패에서 실이 풀려 나온다.
-    final spool = Offset(area.right - 70, area.top + 70);
-    paintThreadPath(
-      canvas,
-      Path()
-        ..moveTo(spool.dx - 14, spool.dy + 6)
-        ..cubicTo(
-          spool.dx - 90,
-          spool.dy + 40,
-          spool.dx - 40,
-          spool.dy + 110,
-          spool.dx - 150,
-          spool.dy + 130,
-        ),
-      color: const Color(0xFFB8716C),
-      width: 2.4,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: spool + const Offset(3, 6),
-          width: 46,
-          height: 60,
-        ),
-        const Radius.circular(6),
-      ),
-      Paint()
-        ..color = VintageColors.shadow
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: spool, width: 30, height: 44),
-        const Radius.circular(4),
-      ),
-      Paint()..color = const Color(0xFFB8716C),
-    );
-    for (final dy in [-24.0, 24.0]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: spool + Offset(0, dy), width: 44, height: 9),
-          const Radius.circular(3),
-        ),
-        Paint()..color = const Color(0xFFD9BE96),
-      );
-    }
-  }
-
-  void _bed(Canvas canvas, Rect area) {
-    paintTexturedColor(
-      canvas,
-      area,
-      color: Color.lerp(
-        VintageColors.dustyRose,
-        VintageColors.linenLight,
-        0.55,
-      )!,
-      texture: textures[Textures.linen],
-      scale: 0.9,
-      strength: 0.7,
-    );
-    // 이불에 진 주름 그늘.
-    for (final (from, to) in [
-      (Offset(area.width * 0.05, area.height), Offset(area.width * 0.45, 0)),
-      (
-        Offset(area.width * 0.7, area.height),
-        Offset(area.width, area.height * 0.3),
-      ),
-    ]) {
-      canvas.drawLine(
-        from,
-        to,
-        Paint()
-          ..strokeWidth = 40
-          ..color = VintageColors.ink.withValues(alpha: 0.05)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
-      );
-    }
-    // 왼쪽 위 베개 모서리.
-    final pillow = RRect.fromRectAndRadius(
-      Rect.fromLTWH(area.left - 60, area.top - 50, area.width * 0.32, 130),
-      const Radius.circular(40),
-    );
-    canvas.drawRRect(
-      pillow.shift(const Offset(0, 8)),
-      Paint()
-        ..color = VintageColors.shadow
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-    );
-    canvas.drawRRect(pillow, Paint()..color = VintageColors.linenLight);
-    paintRunningStitch(
-      canvas,
-      Path()..addRRect(pillow.deflate(12)),
-      color: Color.lerp(VintageColors.dustyRose, VintageColors.ink, 0.2)!,
-      seed: 4,
-      width: 2.2,
-    );
   }
 
   void _table(Canvas canvas, Rect area) {

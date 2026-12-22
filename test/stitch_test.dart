@@ -243,6 +243,35 @@ void main() {
       expect(find.text('바느질을 정한 변 1 / 12'), findsOneWidget);
     });
 
+    testWidgets('고른 변의 빛은 바느질 아래에 깔려 실을 가리지 않는다', (tester) async {
+      await openStitch(tester);
+      final stack = tester.widget<Stack>(
+        find
+            .ancestor(
+              of: find.byKey(const Key('stitch-layer')),
+              matching: find.byType(Stack),
+            )
+            .first,
+      );
+      int indexOf(String key) => stack.children.indexWhere(
+        (child) => find
+            .descendant(
+              of: find.byWidget(child),
+              matching: find.byKey(Key(key)),
+            )
+            .evaluate()
+            .isNotEmpty,
+      );
+      expect(indexOf('stitch-highlight'), lessThan(indexOf('stitch-layer')));
+
+      // 겉에서 보는데 이음 방식을 고르면 흐리게 보여 준다고 알려 준다.
+      await tapPaper(tester, 22.2, 10);
+      await choose(tester, StitchStyle.handPiecing);
+      expect(find.byKey(const Key('stitch-hidden-hint')), findsOneWidget);
+      await choose(tester, StitchStyle.running);
+      expect(find.byKey(const Key('stitch-hidden-hint')), findsNothing);
+    });
+
     testWidgets('변을 고르기만 하면 바느질 겹은 다시 그리지 않는다', (tester) async {
       await openStitch(tester);
       StitchEdgePainter layer() =>
@@ -415,7 +444,7 @@ void main() {
       // 이불(150×200)을 600px에 그리면 1cm가 3px.
       expect(stitchPxPerMm(3, 5) * 5, greaterThanOrEqualTo(minStitchSpacingPx));
       // 쿠션 커버처럼 크게 보이면 실제 비율 그대로.
-      expect(stitchPxPerMm(15, 5), 1.5);
+      expect(stitchPxPerMm(30, 5), 3);
     });
 
     test('열두 가지 바느질을 이음선과 테두리에 겉·안으로 그려도 오류가 없다', () {
