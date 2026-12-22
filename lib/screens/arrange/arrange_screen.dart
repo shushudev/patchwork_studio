@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app.dart';
 import '../../app/theme.dart';
 import '../../providers/arrange_provider.dart';
 import '../../providers/fabric_provider.dart';
@@ -11,6 +12,9 @@ import '../../widgets/fabric_painter.dart';
 import '../../widgets/paper_background.dart';
 import '../../widgets/screen_header.dart';
 import '../fabric_drawer/add_fabric_screen.dart';
+import '../../app/theme/vintage_colors.dart';
+import '../../widgets/felt/felt_button.dart';
+import '../../widgets/felt/felt_dialog.dart';
 import 'arrange_canvas.dart';
 
 /// 조각마다 천을 대 보는 화면.
@@ -52,6 +56,14 @@ class ArrangeScreen extends ConsumerWidget {
                       onPressed: arrange.canRedo ? notifier.redo : null,
                       icon: const Icon(Icons.redo_rounded),
                     ),
+                    const SizedBox(width: 8),
+                    FeltButton(
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.stitch),
+                      icon: Icons.gesture_rounded,
+                      label: '바느질 정하기',
+                      color: VintageColors.sage,
+                    ),
                   ],
                 ),
                 Expanded(child: ArrangeCanvas(project: project)),
@@ -78,47 +90,46 @@ class _FabricTray extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(arrangeProvider.select((s) => s.selectedId));
     final fabrics = ref.watch(fabricDrawerProvider).all;
-    return Container(
-      height: 128,
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppColors.line, width: 1.5),
-      ),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        children: [
-          const _AddFabricTile(),
-          _TrayItem(
-            id: emptyFabricId,
-            name: '비우기',
-            selected: selected == emptyFabricId,
-            swatch: Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.paper,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.line, width: 1.5),
-              ),
-              child: const Icon(
-                Icons.layers_clear_rounded,
-                color: AppColors.pencilLight,
-              ),
-            ),
-          ),
-          for (final fabric in fabrics)
+    return SizedBox(
+      height: 136,
+      child: FeltPanel(
+        seed: 83,
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          children: [
+            const _AddFabricTile(),
             _TrayItem(
-              id: fabric.id,
-              name: fabric.name,
-              selected: selected == fabric.id,
-              swatch: FabricSwatch(fabric: fabric),
-              onLongPress: fabric.isPhoto
-                  ? () => _confirmRemove(context, ref, fabric.id, fabric.name)
-                  : null,
+              id: emptyFabricId,
+              name: '비우기',
+              selected: selected == emptyFabricId,
+              swatch: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: AppColors.paper,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.line, width: 1.5),
+                ),
+                child: const Icon(
+                  Icons.layers_clear_rounded,
+                  color: AppColors.pencilLight,
+                ),
+              ),
             ),
-        ],
+            for (final fabric in fabrics)
+              _TrayItem(
+                id: fabric.id,
+                name: fabric.name,
+                selected: selected == fabric.id,
+                swatch: FabricSwatch(fabric: fabric),
+                onLongPress: fabric.isPhoto
+                    ? () => _confirmRemove(context, ref, fabric.id, fabric.name)
+                    : null,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -152,7 +163,7 @@ class _TrayItem extends ConsumerWidget {
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: selected ? AppColors.pencil : Colors.transparent,
                 width: 2.5,
@@ -188,7 +199,7 @@ class _TrayItem extends ConsumerWidget {
             child: Material(
               color: Colors.transparent,
               elevation: 6,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(8),
               child: Transform.rotate(angle: -0.08, child: swatch),
             ),
           ),
@@ -206,22 +217,13 @@ Future<void> _confirmRemove(
   String id,
   String name,
 ) async {
-  final remove = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('$name 천을 서랍에서 뺄까요?'),
-      content: const Text('이 천을 놓은 조각은 비워져요.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('뺄래요'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('그냥 둘래요'),
-        ),
-      ],
-    ),
+  final remove = await showFeltConfirm(
+    context,
+    title: '$name 천을 뺄까요?',
+    message: '서랍에서 빼면 이 천을 놓은 조각은 비워져요.',
+    confirmLabel: '뺄래요',
+    keepLabel: '그냥 둘래요',
+    seed: 44,
   );
   if (remove != true) return;
   final arrange = ref.read(arrangeProvider);
@@ -236,7 +238,6 @@ class _AddFabricTile extends ConsumerWidget {
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final source = await showModalBottomSheet<PhotoSource>(
       context: context,
-      backgroundColor: AppColors.card,
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Padding(
@@ -299,7 +300,7 @@ class _AddFabricTile extends ConsumerWidget {
                 height: 72,
                 decoration: BoxDecoration(
                   color: AppColors.pink.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: AppColors.pencil, width: 1.5),
                 ),
                 child: const Icon(

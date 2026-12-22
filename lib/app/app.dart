@@ -4,13 +4,15 @@ import '../screens/arrange/arrange_screen.dart';
 import '../screens/pattern/pattern_screen.dart';
 import '../screens/project_pick/project_pick_screen.dart';
 import '../screens/sketch/sketch_screen.dart';
-import 'theme.dart';
+import '../screens/stitch/stitch_screen.dart';
+import 'theme/vintage_theme.dart';
 
 abstract final class AppRoutes {
   static const projectPick = '/';
   static const sketch = '/sketch';
   static const pattern = '/pattern';
   static const arrange = '/arrange';
+  static const stitch = '/stitch';
 }
 
 class PatchworkApp extends StatelessWidget {
@@ -21,13 +23,14 @@ class PatchworkApp extends StatelessWidget {
     return MaterialApp(
       title: '조각조각',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
+      theme: buildVintageTheme(),
       initialRoute: AppRoutes.projectPick,
       routes: {
         AppRoutes.projectPick: (_) => const ProjectPickScreen(),
         AppRoutes.sketch: (_) => const SketchScreen(),
         AppRoutes.pattern: (_) => const PatternScreen(),
         AppRoutes.arrange: (_) => const ArrangeScreen(),
+        AppRoutes.stitch: (_) => const StitchScreen(),
       },
     );
   }

@@ -10,6 +10,9 @@ import '../../app/theme.dart';
 import '../../models/fabric.dart';
 import '../../providers/fabric_provider.dart';
 import '../../widgets/cm_field.dart';
+import '../../app/theme/vintage_colors.dart';
+import '../../widgets/felt/fabric_letters.dart';
+import '../../widgets/felt/felt_button.dart';
 import '../../widgets/paper_background.dart';
 
 /// 가져온 사진을 잘라 이름과 실제 크기를 붙여 천 서랍에 넣는 화면.
@@ -185,67 +188,71 @@ class _AddFabricScreenState extends ConsumerState<AddFabricScreen> {
   }
 
   Widget _form(TextTheme text) {
-    return Container(
-      width: 330,
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppColors.line, width: 1.5),
-      ),
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-              child: Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('새 천 넣기', style: text.headlineSmall),
-                    const SizedBox(height: 4),
-                    Text('네 귀퉁이를 끌어서 쓸 부분만 남겨 주세요.', style: text.bodyLarge),
-                    const SizedBox(height: 22),
-                    Text('이름', style: text.bodyMedium),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      key: const Key('fabric-name'),
-                      controller: _name,
-                      textInputAction: TextInputAction.next,
-                      inputFormatters: [LengthLimitingTextInputFormatter(16)],
-                    ),
-                    const SizedBox(height: 18),
-                    CmField(
-                      key: const Key('fabric-width'),
-                      label: '남긴 사진의 가로는 실제로 몇 cm인가요?',
-                      controller: _width,
-                      action: TextInputAction.done,
-                      onSubmitted: _save,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '자를 대고 재 보거나 대충 적어도 괜찮아요. 무늬가 이 크기에 맞춰 들어가요.',
-                      style: text.bodyMedium?.copyWith(
-                        color: AppColors.pencilLight,
+    return SizedBox(
+      width: 340,
+      child: FeltPanel(
+        seed: 71,
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: FabricLetters('새 천 넣기', fontSize: 30, seed: 27),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text('네 귀퉁이를 끌어서 쓸 부분만 남겨 주세요.', style: text.bodyLarge),
+                      const SizedBox(height: 22),
+                      Text('이름', style: text.bodyMedium),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        key: const Key('fabric-name'),
+                        controller: _name,
+                        textInputAction: TextInputAction.next,
+                        inputFormatters: [LengthLimitingTextInputFormatter(16)],
+                      ),
+                      const SizedBox(height: 18),
+                      CmField(
+                        key: const Key('fabric-width'),
+                        label: '남긴 사진의 가로는 실제로 몇 cm인가요?',
+                        controller: _width,
+                        action: TextInputAction.done,
+                        onSubmitted: _save,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '자를 대고 재 보거나 대충 적어도 괜찮아요. 무늬가 이 크기에 맞춰 들어가요.',
+                        style: text.bodyMedium?.copyWith(
+                          color: AppColors.pencilLight,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _image == null || _saving ? null : _save,
-                child: Text(_saving ? '넣는 중…' : '서랍에 넣기'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+              child: SizedBox(
+                width: double.infinity,
+                child: FeltButton(
+                  onPressed: _image == null || _saving ? null : _save,
+                  label: _saving ? '넣는 중…' : '서랍에 넣기',
+                  icon: Icons.inventory_2_rounded,
+                  color: VintageColors.sage,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

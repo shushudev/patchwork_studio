@@ -11,6 +11,7 @@ import 'package:patchwork_studio/providers/arrange_provider.dart';
 import 'package:patchwork_studio/providers/fabric_provider.dart';
 import 'package:patchwork_studio/providers/sketch_provider.dart';
 import 'package:patchwork_studio/screens/arrange/arrange_canvas.dart';
+import 'package:patchwork_studio/widgets/felt/felt_button.dart';
 import 'package:patchwork_studio/services/image_import.dart';
 
 class _FakePicker implements PhotoPicker {
@@ -191,7 +192,7 @@ void main() {
     await _settleImages(tester);
     expect(find.text('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      tester.widget<FeltButton>(find.byType(FeltButton)).onPressed,
       isNull,
     );
   });

@@ -21,9 +21,12 @@ enum _Mode { draw, erase, pen, shape, edit }
 
 /// 펜이나 한 손가락으로 긋고, 두 손가락으로 이동·확대하는 종이.
 class SketchCanvas extends ConsumerStatefulWidget {
-  const SketchCanvas({super.key, required this.project});
+  const SketchCanvas({super.key, required this.project, this.draftActions});
 
   final Project project;
+
+  /// 곡선을 그리는 동안 화면 아래쪽에 두 버튼을 띄우도록 알린다. 그리지 않으면 null.
+  final ValueNotifier<PenDraftActions?>? draftActions;
 
   @override
   ConsumerState<SketchCanvas> createState() => _SketchCanvasState();
@@ -255,6 +258,25 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
     _shapeGhost = null;
   }
 
+  /// 그리던 곡선이 생기거나 없어지면 화면 아래 두 버튼을 띄우거나 거둔다.
+  void _reportDraft() {
+    final notifier = widget.draftActions;
+    if (notifier == null || (notifier.value != null) != _draft.isEmpty) return;
+    notifier.value = _draft.isEmpty
+        ? null
+        : (
+            removeLast: () => setState(_draft.removeLast),
+            finish: () => setState(() => _finishDraft(closed: false)),
+          );
+  }
+
+  /// 손을 대거나 도구를 바꿔 곡선이 달라지면 그 자리에서 바로 알린다.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _reportDraft();
+  }
+
   /// 조금만 끌었으면(톡 누르면) 틀의 1/4 크기로 누른 곳 가운데에 놓는다.
   List<Anchor> _shapeAt(Point<double> to) {
     final kind = ref.read(sketchProvider).shape;
@@ -395,35 +417,7 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
             ),
           ),
         );
-        if (_draft.isEmpty) return listener;
-        return Stack(
-          children: [
-            Positioned.fill(child: listener),
-            Positioned(
-              top: 8,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () => setState(_draft.removeLast),
-                      icon: const Icon(Icons.backspace_outlined),
-                      label: const Text('한 점 지우기'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: () =>
-                          setState(() => _finishDraft(closed: false)),
-                      icon: const Icon(Icons.check_rounded),
-                      label: const Text('다 그렸어요'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
+        return listener;
       },
     );
   }

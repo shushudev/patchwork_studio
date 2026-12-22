@@ -1,7 +1,12 @@
 import 'dart:math';
 
+import 'dart:ui' show VoidCallback;
+
 import '../../geometry/bezier.dart';
 import '../../models/sketch_line.dart';
+
+/// 그리던 곡선을 다루는 두 버튼(한 점 지우기, 다 그렸어요)이 부를 일.
+typedef PenDraftActions = ({VoidCallback removeLast, VoidCallback finish});
 
 /// 곡선 펜으로 누른 곳이 무엇이었는지.
 enum PenTap { added, close, finish }

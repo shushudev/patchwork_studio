@@ -5,13 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app.dart';
 import '../../models/project.dart';
+import '../../widgets/felt/fabric_letters.dart';
 import '../../providers/project_provider.dart';
 import '../../app/theme/vintage_colors.dart';
 import '../../app/theme/vintage_text.dart';
 import '../../app/theme/vintage_theme.dart';
-import '../../widgets/vintage/paper_background.dart';
-import '../../widgets/vintage/sewing_notions.dart';
-import '../../widgets/vintage/tape_label.dart';
+import '../../widgets/felt/linen_background.dart';
 import 'project_card.dart';
 import 'project_setup_dialog.dart';
 
@@ -19,9 +18,6 @@ class ProjectPickScreen extends ConsumerWidget {
   const ProjectPickScreen({super.key});
 
   static const _gap = 26.0;
-
-  /// 카드마다 다른 기울기(라디안, 1도 안쪽).
-  static const _tilts = [-0.012, 0.009, -0.006, 0.013, -0.01, 0.007];
 
   Future<void> _pick(
     BuildContext context,
@@ -40,13 +36,13 @@ class ProjectPickScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 빈티지 디자인은 우선 이 화면에만 입힌다.
+    // 부직포 디자인은 우선 이 화면에만 입힌다.
     return Theme(
       data: buildVintageTheme(),
       child: Scaffold(
         // 입력 창 키보드가 올라와도 뒤의 카드가 찌그러지지 않게 한다.
         resizeToAvoidBottomInset: false,
-        body: PaperBackground(
+        body: LinenBackground(
           child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(40, 28, 40, 0),
@@ -60,10 +56,13 @@ class ProjectPickScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const TapeLabel(
-                              child: Text(
+                            const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: FabricLetters(
                                 '오늘은 뭘 만들어 볼까요?',
-                                style: VintageText.title,
+                                fontSize: 44,
+                                seed: 3,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -71,13 +70,14 @@ class ProjectPickScreen extends ConsumerWidget {
                               padding: const EdgeInsets.only(left: 6),
                               child: Text(
                                 '마음에 드는 카드를 콕 눌러 보세요.',
-                                style: VintageText.handNote,
+                                style: VintageText.handNote.copyWith(
+                                  fontSize: 19,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SpoolAndPin(),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -108,7 +108,6 @@ class ProjectPickScreen extends ConsumerWidget {
                             for (final kind in ProjectKind.values)
                               ProjectCard(
                                 kind: kind,
-                                tilt: _tilts[kind.index % _tilts.length],
                                 onTap: () => _pick(context, ref, kind),
                               ),
                           ],

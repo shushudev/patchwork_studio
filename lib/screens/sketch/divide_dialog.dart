@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../app/theme/vintage_colors.dart';
+import '../../widgets/felt/felt_button.dart';
+import '../../widgets/felt/felt_dialog.dart';
 import '../../geometry/divide.dart';
 import '../../models/project.dart';
 
@@ -53,142 +56,110 @@ class _DivideDialogState extends State<DivideDialog> {
     final project = widget.project;
     final count = _division.columns * _division.rows;
 
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(32, 28, 32, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('똑같이 나눠 볼까요?', style: text.headlineSmall),
-                    const SizedBox(height: 4),
-                    Text('가로와 세로를 몇 칸으로 나눌지 골라 주세요.', style: text.bodyLarge),
-                    const SizedBox(height: 18),
-                    Text('딱 맞는 정사각형', style: text.bodyMedium),
-                    const SizedBox(height: 8),
-                    if (_squares.isEmpty)
-                      Text(
-                        '이 크기는 딱 맞는 정사각형으로 나누기 어려워요. 칸 수를 직접 골라 보세요.',
-                        style: text.bodyMedium?.copyWith(
-                          color: AppColors.pencilLight,
-                        ),
-                      )
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final square in _squares.take(8))
-                            ChoiceChip(
-                              label: Text(
-                                '${square.columns} × ${square.rows} · '
-                                '${formatCm(project.widthCm / square.columns)}cm',
-                              ),
-                              selected: square == _division,
-                              showCheckmark: false,
-                              selectedColor: AppColors.pink,
-                              backgroundColor: AppColors.paper,
-                              shape: const StadiumBorder(
-                                side: BorderSide(color: AppColors.line),
-                              ),
-                              onSelected: (_) =>
-                                  setState(() => _division = square),
-                            ),
-                        ],
-                      ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _Counter(
-                            label: '가로',
-                            keyPrefix: 'divide-columns',
-                            value: _division.columns,
-                            max: _maxCount,
-                            onChanged: (v) => _set(columns: v),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _Counter(
-                            label: '세로',
-                            keyPrefix: 'divide-rows',
-                            value: _division.rows,
-                            max: _maxCount,
-                            onChanged: (v) => _set(rows: v),
-                          ),
-                        ),
-                      ],
+    return FeltDialog(
+      title: '똑같이 나눠 볼까요?',
+      seed: 31,
+      maxWidth: 560,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('그만둘래요'),
+        ),
+        FeltButton(
+          label: '이렇게 나누기',
+          color: VintageColors.sage,
+          onPressed: () => Navigator.of(
+            context,
+          ).pop(divisionLines(project.widthCm, project.heightCm, _division)),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('가로와 세로를 몇 칸으로 나눌지 골라 주세요.', style: text.bodyLarge),
+          const SizedBox(height: 18),
+          Text('딱 맞는 정사각형', style: text.bodyMedium),
+          const SizedBox(height: 8),
+          if (_squares.isEmpty)
+            Text(
+              '이 크기는 딱 맞는 정사각형으로 나누기 어려워요. 칸 수를 직접 골라 보세요.',
+              style: text.bodyMedium?.copyWith(color: AppColors.pencilLight),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final square in _squares.take(8))
+                  ChoiceChip(
+                    label: Text(
+                      '${square.columns} × ${square.rows} · '
+                      '${formatCm(project.widthCm / square.columns)}cm',
                     ),
-                    const SizedBox(height: 18),
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxHeight: 170,
-                          maxWidth: 360,
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: project.widthCm / project.heightCm,
-                          child: CustomPaint(
-                            painter: _PreviewPainter(_division),
-                          ),
-                        ),
-                      ),
+                    selected: square == _division,
+                    showCheckmark: false,
+                    selectedColor: AppColors.pink,
+                    backgroundColor: AppColors.paper,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: const BorderSide(color: AppColors.line),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      '한 칸 ${formatSize(_cellWidth, _cellHeight)}'
-                      '${_isSquare ? ' 정사각형' : ''} · 모두 $count조각',
-                      key: const Key('divide-summary'),
-                      style: text.titleLarge?.copyWith(fontSize: 18),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (widget.hasLines) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        '지금 그린 선은 지우고 새로 나눠요. 되돌리기로 돌아올 수 있어요.',
-                        style: text.bodyMedium?.copyWith(
-                          color: AppColors.pencilLight,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ],
+                    onSelected: (_) => setState(() => _division = square),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _Counter(
+                  label: '가로',
+                  keyPrefix: 'divide-columns',
+                  value: _division.columns,
+                  max: _maxCount,
+                  onChanged: (v) => _set(columns: v),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(32, 12, 32, 24),
-              child: OverflowBar(
-                alignment: MainAxisAlignment.end,
-                overflowAlignment: OverflowBarAlignment.end,
-                spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('그만둘래요'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).pop(
-                      divisionLines(
-                        project.widthCm,
-                        project.heightCm,
-                        _division,
-                      ),
-                    ),
-                    child: const Text('이렇게 나누기'),
-                  ),
-                ],
+              const SizedBox(width: 16),
+              Expanded(
+                child: _Counter(
+                  label: '세로',
+                  keyPrefix: 'divide-rows',
+                  value: _division.rows,
+                  max: _maxCount,
+                  onChanged: (v) => _set(rows: v),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 170, maxWidth: 360),
+              child: AspectRatio(
+                aspectRatio: project.widthCm / project.heightCm,
+                child: CustomPaint(painter: _PreviewPainter(_division)),
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '한 칸 ${formatSize(_cellWidth, _cellHeight)}'
+            '${_isSquare ? ' 정사각형' : ''} · 모두 $count조각',
+            key: const Key('divide-summary'),
+            style: text.titleLarge?.copyWith(fontSize: 18),
+            textAlign: TextAlign.center,
+          ),
+          if (widget.hasLines) ...[
+            const SizedBox(height: 6),
+            Text(
+              '지금 그린 선은 지우고 새로 나눠요. 되돌리기로 돌아올 수 있어요.',
+              style: text.bodyMedium?.copyWith(color: AppColors.pencilLight),
+              textAlign: TextAlign.center,
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -216,7 +187,7 @@ class _Counter extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.paper,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.line, width: 1.5),
       ),
       child: Row(

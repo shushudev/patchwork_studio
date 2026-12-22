@@ -85,6 +85,76 @@ ThemeData buildVintageTheme() {
         ),
       ),
     ),
+    // 부직포 버튼(FeltButton)을 못 쓰는 곳의 기본 버튼도 바랜 천 색·각진 모서리로.
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: VintageColors.dustyRose,
+        foregroundColor: VintageColors.ink,
+        disabledBackgroundColor: VintageColors.kraft,
+        disabledForegroundColor: VintageColors.inkFaint,
+        minimumSize: const Size(64, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        textStyle: VintageText.label,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(VintageRadius.medium),
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: VintageColors.ink,
+        minimumSize: const Size(64, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        textStyle: VintageText.label,
+        side: const BorderSide(color: VintageColors.kraftDeep, width: 1.4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(VintageRadius.medium),
+        ),
+      ),
+    ),
+    iconTheme: const IconThemeData(color: VintageColors.inkSoft),
+    dividerTheme: const DividerThemeData(color: VintageColors.kraftDeep),
+    sliderTheme: const SliderThemeData(
+      activeTrackColor: VintageColors.dustyRose,
+      inactiveTrackColor: VintageColors.kraft,
+      thumbColor: VintageColors.ink,
+      overlayColor: Color(0x22C98B86),
+      valueIndicatorColor: VintageColors.ink,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? VintageColors.linenLight
+            : VintageColors.inkFaint,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? VintageColors.sage
+            : VintageColors.kraft,
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(VintageColors.kraftDeep),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: VintageColors.dustyRose,
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: VintageColors.linen,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(VintageRadius.large),
+        ),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: VintageColors.ink,
+      contentTextStyle: VintageText.body.copyWith(color: VintageColors.linen),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(VintageRadius.medium),
+      ),
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: VintageColors.linen,
       surfaceTintColor: Colors.transparent,

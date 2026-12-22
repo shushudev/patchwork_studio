@@ -11,6 +11,7 @@ void main() {
     for (final (name, file) in [
       ('Gowun Batang', 'GowunBatang-OFL.txt'),
       ('Gaegu', 'Gaegu-OFL.txt'),
+      ('Jua', 'Jua-OFL.txt'),
     ]) {
       yield LicenseEntryWithLineBreaks([
         name,

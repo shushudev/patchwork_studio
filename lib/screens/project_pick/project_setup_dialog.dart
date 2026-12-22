@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/project.dart';
-import '../../app/theme/vintage_colors.dart';
 import '../../app/theme/vintage_text.dart';
 import '../../widgets/cm_field.dart';
-import '../../widgets/vintage/fabric_tag.dart';
-import '../../widgets/vintage/stitch_border.dart';
+import '../../widgets/felt/fabric_letters.dart';
+import '../../widgets/felt/felt_button.dart';
 
 /// 이름과 크기를 적는 창. 다 적으면 [Project]를 돌려준다.
 class ProjectSetupDialog extends StatefulWidget {
@@ -53,10 +52,12 @@ class _ProjectSetupDialogState extends State<ProjectSetupDialog> {
     final text = Theme.of(context).textTheme;
 
     return Dialog(
-      // 리넨 종이에 손바느질 테두리를 두른 창.
-      child: StitchBorder(
-        color: VintageColors.inkFaint,
-        inset: 8,
+      // 밝은 부직포 판을 꿰매 붙인 창.
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: FeltPanel(
+        seed: widget.kind.index + 50,
+        padding: EdgeInsets.zero,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           // 키보드가 올라와도 버튼은 늘 보이도록 입력 칸만 스크롤한다.
@@ -73,11 +74,18 @@ class _ProjectSetupDialogState extends State<ProjectSetupDialog> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          widget.kind == ProjectKind.custom
-                              ? '어떤 크기로 만들까요?'
-                              : '${widget.kind.label}, 좋아요!',
-                          style: text.headlineSmall,
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: FabricLetters(
+                              widget.kind == ProjectKind.custom
+                                  ? '어떤 크기로 만들까요?'
+                                  : '${widget.kind.label}, 좋아요!',
+                              fontSize: 30,
+                              seed: widget.kind.index + 9,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -139,7 +147,7 @@ class _ProjectSetupDialogState extends State<ProjectSetupDialog> {
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('다시 고를래요'),
                     ),
-                    FabricTagButton(label: '밑그림 그리러 가기', onPressed: _submit),
+                    FeltButton(label: '밑그림 그리러 가기', onPressed: _submit),
                   ],
                 ),
               ),

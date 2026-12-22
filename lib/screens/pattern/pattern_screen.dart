@@ -8,6 +8,8 @@ import '../../providers/pieces_provider.dart';
 import '../../providers/project_provider.dart';
 import '../../widgets/paper_background.dart';
 import '../../widgets/screen_header.dart';
+import '../../app/theme/vintage_colors.dart';
+import '../../widgets/felt/felt_button.dart';
 import 'pattern_painter.dart';
 
 /// 선으로 나뉜 조각마다 번호와 실제 크기를 보여 주는 화면.
@@ -38,11 +40,12 @@ class _PatternScreenState extends ConsumerState<PatternScreen> {
                   backLabel: '밑그림 고치기',
                   project: project,
                   actions: [
-                    FilledButton.icon(
+                    FeltButton(
                       onPressed: () =>
                           Navigator.of(context).pushNamed(AppRoutes.arrange),
-                      icon: const Icon(Icons.checkroom_rounded),
-                      label: const Text('천 대 보기'),
+                      icon: Icons.checkroom_rounded,
+                      label: '천 대 보기',
+                      color: VintageColors.sage,
                     ),
                   ],
                 ),
@@ -99,70 +102,69 @@ class _PiecePanel extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final pieces = layout.pieces;
 
-    return Container(
-      width: 290,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppColors.line, width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('조각 ${pieces.length}개', style: text.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            '조각마다 번호와 크기를 붙였어요.',
-            style: text.bodyMedium?.copyWith(color: AppColors.pencilLight),
-          ),
-          const SizedBox(height: 8),
-          Material(
-            color: AppColors.paper,
-            borderRadius: BorderRadius.circular(18),
-            child: SwitchListTile(
-              key: const Key('seam-switch'),
-              value: withSeam,
-              onChanged: onSeamChanged,
-              activeTrackColor: AppColors.pink,
-              activeColor: AppColors.pencil,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              title: Text('시접 ${seamAllowanceCm}cm 포함', style: text.bodyLarge),
-            ),
-          ),
-          if (layout.looseEdges.isNotEmpty) ...[
-            const SizedBox(height: 10),
+    return SizedBox(
+      width: 300,
+      child: FeltPanel(
+        seed: 61,
+        padding: const EdgeInsets.fromLTRB(24, 24, 22, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('조각 ${pieces.length}개', style: text.titleLarge),
+            const SizedBox(height: 4),
             Text(
-              '어디에도 닿지 않은 선이 있어요. 빨간 점선은 조각을 나누지 않아요.',
-              style: text.bodyMedium?.copyWith(color: AppColors.error),
+              '조각마다 번호와 크기를 붙였어요.',
+              style: text.bodyMedium?.copyWith(color: AppColors.pencilLight),
             ),
-          ],
-          const SizedBox(height: 8),
-          Expanded(
-            child: ListView.separated(
-              itemCount: pieces.length,
-              separatorBuilder: (_, _) =>
-                  const Divider(height: 1, color: AppColors.line),
-              itemBuilder: (context, i) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    _NumberBadge(pieces[i].number),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        pieces[i].sizeLabel(withSeam: withSeam),
-                        style: text.bodyLarge,
-                      ),
-                    ),
-                  ],
+            const SizedBox(height: 8),
+            Material(
+              color: AppColors.paper,
+              borderRadius: BorderRadius.circular(8),
+              child: SwitchListTile(
+                key: const Key('seam-switch'),
+                value: withSeam,
+                onChanged: onSeamChanged,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                title: Text(
+                  '시접 ${seamAllowanceCm}cm 포함',
+                  style: text.bodyLarge,
                 ),
               ),
             ),
-          ),
-        ],
+            if (layout.looseEdges.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                '어디에도 닿지 않은 선이 있어요. 빨간 점선은 조각을 나누지 않아요.',
+                style: text.bodyMedium?.copyWith(color: AppColors.error),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.separated(
+                itemCount: pieces.length,
+                separatorBuilder: (_, _) =>
+                    const Divider(height: 1, color: AppColors.line),
+                itemBuilder: (context, i) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    children: [
+                      _NumberBadge(pieces[i].number),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          pieces[i].sizeLabel(withSeam: withSeam),
+                          style: text.bodyLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

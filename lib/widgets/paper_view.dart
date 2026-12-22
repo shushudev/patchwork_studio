@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import '../geometry/face_finder.dart';
 import '../geometry/polygon.dart';
+import '../services/texture_cache.dart';
+import 'felt/fasteners.dart';
+import '../app/theme/vintage_text.dart';
+import 'felt/texture_paint.dart';
 
 /// 종이 위의 cm 좌표와 화면 좌표를 서로 바꿔 준다.
 class SketchViewport {
@@ -75,14 +79,46 @@ const pieceTints = [
 ];
 
 /// 종이 카드 그림자와 바탕.
+/// 리넨 바탕 위에 테이프 두 조각으로 붙여 둔 밑그림 종이.
 void paintPaperCard(Canvas canvas, Rect rect) {
   canvas.drawRect(
-    rect.shift(const Offset(0, 4)),
+    rect.shift(const Offset(1, 5)),
     Paint()
-      ..color = const Color(0x225B5048)
+      ..color = AppColors.pencil.withValues(alpha: 0.18)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
   );
-  canvas.drawRect(rect, Paint()..color = AppColors.card);
+  canvas.save();
+  canvas.clipRect(rect);
+  // 종이결은 리넨 결을 아주 옅게 겹쳐 낸다(바탕에서 이미 읽어 둔 사진).
+  paintTexturedColor(
+    canvas,
+    rect,
+    color: AppColors.card,
+    texture: cachedTexture(Textures.linen),
+    scale: 0.45,
+    shift: const Offset(200, 120),
+    strength: 0.22,
+  );
+  canvas.restore();
+  // 위쪽 두 귀퉁이를 비스듬히 붙인 테이프.
+  final random = Random(3);
+  final tape = (rect.shortestSide * 0.16).clamp(44.0, 80.0);
+  paintMaskingTape(
+    canvas,
+    rect.topLeft + Offset(tape * 0.22, tape * 0.12),
+    angle: -40 * pi / 180,
+    random: random,
+    width: tape,
+    height: tape * 0.27,
+  );
+  paintMaskingTape(
+    canvas,
+    rect.topRight + Offset(-tape * 0.22, tape * 0.12),
+    angle: 38 * pi / 180,
+    random: random,
+    width: tape,
+    height: tape * 0.27,
+  );
 }
 
 final pencilStroke = Paint()
@@ -129,7 +165,14 @@ void paintPieceNumber(
 /// [center]를 가운데로 글자를 적는다.
 void paintLabel(Canvas canvas, String text, Offset center, TextStyle style) {
   final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
+    // 종이 위 번호·크기도 화면 글씨와 같은 고운바탕으로.
+    text: TextSpan(
+      text: text,
+      style: const TextStyle(
+        fontFamily: VintageText.serif,
+        fontFamilyFallback: ['serif'],
+      ).merge(style),
+    ),
     textDirection: TextDirection.ltr,
   )..layout();
   painter.paint(canvas, center - painter.size.center(Offset.zero));
