@@ -34,7 +34,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [projectStoreProvider.overrideWithValue(store)],
-      child: const PatchworkApp(),
+      child: const PatchworkApp(showSplash: true),
     ),
   );
 }
