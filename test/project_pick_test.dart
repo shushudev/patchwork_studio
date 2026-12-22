@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patchwork_studio/app/app.dart';
 import 'package:patchwork_studio/models/project.dart';
+import 'package:patchwork_studio/widgets/vintage/fabric_tag.dart';
 
 const _nameField = Key('project-name');
 const _widthField = Key('project-width');
@@ -105,7 +106,7 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 400);
     await tester.pumpAndSettle();
 
-    final button = find.widgetWithText(FilledButton, '밑그림 그리러 가기');
+    final button = find.widgetWithText(FabricTagButton, '밑그림 그리러 가기');
     final dialog = find.descendant(
       of: find.byType(Dialog),
       matching: find.byType(Material),

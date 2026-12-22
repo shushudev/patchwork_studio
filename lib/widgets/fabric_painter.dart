@@ -1,8 +1,11 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../models/fabric.dart';
+import '../models/placement.dart';
+import 'paper_view.dart';
 
 /// [area]를 천 무늬로 채운다. [scale]은 1cm의 화면 길이라서 무늬가 실제 크기로 보인다.
 /// 무늬는 [anchor]에서 시작해 반복되므로 이웃한 칸과 어긋나지 않는다.
@@ -15,7 +18,11 @@ void paintFabric(
 }) {
   final base = Color(fabric.base), ink = Color(fabric.ink);
   canvas.drawRect(area, Paint()..color = base);
-  if (fabric.pattern == FabricPattern.solid) return;
+  // 사진 천은 그림이 준비되기 전까지 사진의 평균색으로 칠해 둔다.
+  if (fabric.pattern == FabricPattern.solid ||
+      fabric.pattern == FabricPattern.photo) {
+    return;
+  }
 
   final period = fabric.pattern.periodCm * scale;
   // 너무 작게 보이면 무늬 대신 섞인 색으로 칠한다.
@@ -33,7 +40,7 @@ void paintFabric(
   final paint = Paint()..color = ink;
 
   switch (fabric.pattern) {
-    case FabricPattern.solid:
+    case FabricPattern.solid || FabricPattern.photo:
       break;
     case FabricPattern.dots:
       for (var row = firstRow; row <= lastRow; row++) {
@@ -130,6 +137,55 @@ void paintFabric(
   }
 }
 
+/// [clip] 모양 안에 [placement]대로 천을 놓는다. [image]는 사진 천의 그림.
+void paintPlacedFabric(
+  Canvas canvas, {
+  required Path clip,
+  required SketchViewport view,
+  required Fabric fabric,
+  required Placement placement,
+  ui.Image? image,
+}) {
+  final bounds = clip.getBounds();
+  final center = view.toScreen(placement.offset);
+  final radius =
+      [
+        bounds.topLeft,
+        bounds.topRight,
+        bounds.bottomLeft,
+        bounds.bottomRight,
+      ].map((corner) => (corner - center).distance).reduce(max) +
+      2;
+  final pixelsPerCm = view.scale * placement.scale;
+
+  canvas.save();
+  canvas.clipPath(clip);
+  canvas.translate(center.dx, center.dy);
+  canvas.rotate(placement.rotation);
+  final area = Rect.fromCircle(center: Offset.zero, radius: radius);
+  final widthCm = fabric.photoWidthCm;
+  if (image != null && widthCm != null) {
+    // 사진 한가운데가 [placement.offset]에 오고, 사진 가로가 실제 [widthCm]가 되게 한다.
+    final k = widthCm / image.width * pixelsPerCm;
+    final matrix = Matrix4.diagonal3Values(k, k, 1)
+      ..translate(-image.width / 2, -image.height / 2);
+    canvas.drawRect(
+      area,
+      Paint()
+        ..shader = ui.ImageShader(
+          image,
+          TileMode.repeated,
+          TileMode.repeated,
+          matrix.storage,
+          filterQuality: FilterQuality.medium,
+        ),
+    );
+  } else {
+    paintFabric(canvas, fabric, area, scale: pixelsPerCm);
+  }
+  canvas.restore();
+}
+
 /// 천 서랍의 작은 견본.
 class FabricSwatch extends StatelessWidget {
   const FabricSwatch({super.key, required this.fabric, this.size = 64});
@@ -139,12 +195,22 @@ class FabricSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final photo = fabric.photo;
     return ClipRRect(
       borderRadius: BorderRadius.circular(size / 4),
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _SwatchPainter(fabric),
-      ),
+      child: photo != null
+          ? Image.memory(
+              photo,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => ColoredBox(color: Color(fabric.base)),
+            )
+          : CustomPaint(
+              size: Size.square(size),
+              painter: _SwatchPainter(fabric),
+            ),
     );
   }
 }

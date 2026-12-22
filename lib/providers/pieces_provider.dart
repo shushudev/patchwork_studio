@@ -23,7 +23,14 @@ final piecesProvider = Provider<PieceLayout>((ref) {
   final result = findFaces(
     width: project.widthCm,
     height: project.heightCm,
-    lines: [for (final line in lines) line.segment],
+    // 곡선은 잘게 나눈 선분으로, 틀 밖으로 나간 부분은 잘라서 넣는다.
+    lines: [
+      for (final line in lines)
+        for (final segment in line.segments)
+          if (segment.clipToFrame(project.widthCm, project.heightCm)
+              case final inside?)
+            inside,
+    ],
   );
   return PieceLayout(
     pieces: [

@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../geometry/bezier.dart';
 import '../geometry/segment.dart';
+import '../geometry/shapes.dart';
 import '../models/sketch_line.dart';
 import 'project_provider.dart';
 
-enum SketchTool { pencil, eraser }
+/// 연필(직선), 곡선 펜, 도형, 고치기, 지우개.
+enum SketchTool { pencil, pen, shape, edit, eraser }
 
 class SketchState {
   const SketchState({
@@ -13,6 +16,7 @@ class SketchState {
     this.redoStack = const [],
     this.tool = SketchTool.pencil,
     this.showGrid = true,
+    this.shape = ShapeKind.circle,
   });
 
   final List<SketchLine> lines;
@@ -20,6 +24,9 @@ class SketchState {
   final List<List<SketchLine>> redoStack;
   final SketchTool tool;
   final bool showGrid;
+
+  /// 도형 도구로 놓을 도형.
+  final ShapeKind shape;
 
   bool get canUndo => undoStack.isNotEmpty;
   bool get canRedo => redoStack.isNotEmpty;
@@ -30,12 +37,14 @@ class SketchState {
     List<List<SketchLine>>? redoStack,
     SketchTool? tool,
     bool? showGrid,
+    ShapeKind? shape,
   }) => SketchState(
     lines: lines ?? this.lines,
     undoStack: undoStack ?? this.undoStack,
     redoStack: redoStack ?? this.redoStack,
     tool: tool ?? this.tool,
     showGrid: showGrid ?? this.showGrid,
+    shape: shape ?? this.shape,
   );
 }
 
@@ -55,15 +64,44 @@ class SketchNotifier extends Notifier<SketchState> {
 
   void selectTool(SketchTool tool) => state = state.copyWith(tool: tool);
 
+  void selectShape(ShapeKind shape) =>
+      state = state.copyWith(tool: SketchTool.shape, shape: shape);
+
   void toggleGrid() => state = state.copyWith(showGrid: !state.showGrid);
 
-  void addLine(Segment segment) =>
-      _change([...state.lines, SketchLine(id: _nextId++, segment: segment)]);
+  void addLine(Segment segment) => _change([
+    ...state.lines,
+    SketchLine.straight(id: _nextId++, segment: segment),
+  ]);
 
   /// 지금 선을 모두 [segments]로 바꾼다. 되돌리기 한 번이면 돌아온다.
   void replaceLines(List<Segment> segments) => _change([
-    for (final segment in segments) SketchLine(id: _nextId++, segment: segment),
+    for (final segment in segments)
+      SketchLine.straight(id: _nextId++, segment: segment),
   ]);
+
+  /// 곡선 펜으로 그린 선을 넣는다.
+  void addPath(List<Anchor> anchors, {bool closed = false}) => _change([
+    ...state.lines,
+    SketchLine(id: _nextId++, anchors: anchors, closed: closed),
+  ]);
+
+  /// 고치기 도구로 바꾼 점들을 저장한다. 한 번 끈 것은 되돌리기 한 번에 돌아온다.
+  void reshape(int id, List<Anchor> anchors) {
+    final index = state.lines.indexWhere((line) => line.id == id);
+    if (index < 0 || _same(state.lines[index].anchors, anchors)) return;
+    _change(
+      [...state.lines]..[index] = state.lines[index].withAnchors(anchors),
+    );
+  }
+
+  static bool _same(List<Anchor> a, List<Anchor> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   /// 한 번 문질러 지운 선들은 실행 취소도 한 번에 된다.
   void erase(Set<int> ids) {

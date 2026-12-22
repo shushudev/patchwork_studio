@@ -47,8 +47,19 @@ Offset _arrangeAt(WidgetTester tester, double x, double y) {
   return tester.getTopLeft(paper) + painter.view.toScreen(Point(x, y));
 }
 
-Map<String, String> _fills(WidgetTester tester) =>
-    _container(tester).read(arrangeProvider).fills;
+/// 조각 key마다 놓인 천의 id.
+Map<String, String> _fills(WidgetTester tester) => {
+  for (final MapEntry(:key, :value) in _container(
+    tester,
+  ).read(arrangeProvider).fills.entries)
+    key: value.fabricId,
+};
+
+/// 천 맞추기 창에서 그대로 놓는다.
+Future<void> _placeAsIs(WidgetTester tester) async {
+  expect(find.text('천 맞추기'), findsOneWidget);
+  await _tapText(tester, '이대로 놓기');
+}
 
 String _keyOfPieceAt(WidgetTester tester, double x, double y) =>
     _container(tester)
@@ -169,10 +180,11 @@ void main() {
       await gesture.moveTo(_arrangeAt(tester, 30, 10));
       await tester.pump();
       await gesture.up();
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(_fills(tester), isEmpty, reason: '맞추기 전에는 들어가지 않는다');
+      await _placeAsIs(tester);
 
       expect(_fills(tester), {_keyOfPieceAt(tester, 30, 10): 'mint-gingham'});
-      await tester.pumpAndSettle();
     });
 
     testWidgets('천을 골라 조각을 누르면 채워지고, 비우기와 되돌리기도 된다', (tester) async {
@@ -183,9 +195,11 @@ void main() {
 
       await _tapText(tester, '분홍 물방울');
       expect(find.text('분홍 물방울 천을 넣을 조각을 톡 눌러 보세요.'), findsOneWidget);
-      await tester.tapAt(_arrangeAt(tester, 5, 5));
-      await tester.tapAt(_arrangeAt(tester, 40, 40));
-      await tester.pumpAndSettle();
+      for (final (x, y) in [(5.0, 5.0), (40.0, 40.0)]) {
+        await tester.tapAt(_arrangeAt(tester, x, y));
+        await tester.pumpAndSettle();
+        await _placeAsIs(tester);
+      }
       expect(_fills(tester), hasLength(2));
 
       await _tapText(tester, '비우기');
@@ -202,8 +216,8 @@ void main() {
       await openArrange(tester);
       await _tapText(tester, '청 데님');
       await tester.tapAt(_arrangeAt(tester, 5, 5));
-      await tester.tapAt(_arrangeAt(tester, 40, 40));
       await tester.pumpAndSettle();
+      await _placeAsIs(tester);
 
       // 오른쪽 아래 조각만 둘로 나눈다.
       _container(tester)
@@ -218,6 +232,53 @@ void main() {
       ];
       expect(filled, [1]);
     });
+  });
+
+  testWidgets('천 맞추기에서 크기·방향·위치를 바꿔 놓고, 다시 눌러 고칠 수 있다', (tester) async {
+    await _openSketch(tester);
+    _drawLines(tester, _cross);
+    await tester.pump();
+    await _tapText(tester, '조각 나누기');
+    await _tapText(tester, '천 대 보기');
+    await _tapText(tester, '버터 줄무늬');
+    await tester.tapAt(_arrangeAt(tester, 30, 30));
+    await tester.pumpAndSettle();
+
+    expect(find.text('무늬 크기 · 실제의 100%'), findsOneWidget);
+    await tester.drag(find.byKey(const Key('fit-scale')), const Offset(60, 0));
+    await tester.drag(
+      find.byKey(const Key('fit-rotation')),
+      const Offset(-40, 0),
+    );
+    await tester.drag(
+      find.byKey(const Key('fit-preview')),
+      const Offset(50, 0),
+    );
+    await tester.pumpAndSettle();
+    await _tapText(tester, '이대로 놓기');
+
+    final key = _keyOfPieceAt(tester, 30, 30);
+    final placed = _container(tester).read(arrangeProvider).fills[key]!;
+    expect(placed.scale, greaterThan(1));
+    expect(placed.rotation, lessThan(0));
+    expect(placed.offset.x, greaterThan(30));
+
+    // 고른 천을 풀고 채운 조각을 누르면 놓인 모습 그대로 다시 열린다.
+    await _tapText(tester, '버터 줄무늬');
+    await tester.tapAt(_arrangeAt(tester, 30, 30));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('무늬 크기 · 실제의 ${(placed.scale * 100).round()}%'),
+      findsOneWidget,
+    );
+    await _tapText(tester, '처음대로');
+    expect(find.text('무늬 크기 · 실제의 100%'), findsOneWidget);
+    await _tapText(tester, '그만둘래요');
+    expect(
+      _container(tester).read(arrangeProvider).fills[key],
+      placed,
+      reason: '그만두면 바뀌지 않는다',
+    );
   });
 
   test('종이는 화면 가장자리에서 여백만큼 떨어져 놓인다', () {

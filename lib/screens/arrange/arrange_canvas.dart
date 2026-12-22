@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import 'dart:ui' as ui;
+
 import '../../models/fabric.dart';
 import '../../models/piece.dart';
+import '../../models/placement.dart';
 import '../../models/project.dart';
 import '../../providers/arrange_provider.dart';
+import '../../providers/fabric_provider.dart';
 import '../../providers/pieces_provider.dart';
 import '../../widgets/fabric_painter.dart';
 import '../../widgets/paper_view.dart';
+import 'fit_fabric_dialog.dart';
 
 /// 조각에 천을 끌어다 놓거나, 고른 천으로 조각을 톡 눌러 채우는 종이.
+/// 놓기 전에 천 맞추기 창에서 위치·크기·방향을 맞춘다.
 class ArrangeCanvas extends ConsumerStatefulWidget {
   const ArrangeCanvas({super.key, required this.project});
 
@@ -51,9 +57,30 @@ class _ArrangeCanvasState extends ConsumerState<ArrangeCanvas>
   Offset _local(Offset global) =>
       (context.findRenderObject()! as RenderBox).globalToLocal(global);
 
-  void _put(Piece piece, String fabricId) {
-    final changed = ref.read(arrangeProvider.notifier).put(piece.key, fabricId);
-    if (changed && fabricId != emptyFabricId) {
+  /// [fabricId]를 [piece]에 놓는다. [emptyFabricId]면 비운다.
+  Future<void> _put(Piece piece, String fabricId) async {
+    final notifier = ref.read(arrangeProvider.notifier);
+    if (fabricId == emptyFabricId) {
+      notifier.put(piece.key, null);
+      return;
+    }
+    final drawer = ref.read(fabricDrawerProvider);
+    final fabric = drawer.byId(fabricId);
+    if (fabric == null) return;
+    final placed = ref.read(arrangeProvider).fills[piece.key];
+    final placement = await showDialog<Placement>(
+      context: context,
+      builder: (_) => FitFabricDialog(
+        piece: piece,
+        fabric: fabric,
+        image: drawer.images[fabricId],
+        initial: placed?.fabricId == fabricId
+            ? placed!
+            : FitFabricDialog.startFor(piece, fabricId),
+      ),
+    );
+    if (placement == null || !mounted) return;
+    if (notifier.put(piece.key, placement)) {
       _bounceKey = piece.key;
       _bounce.forward(from: 0);
     }
@@ -63,6 +90,7 @@ class _ArrangeCanvasState extends ConsumerState<ArrangeCanvas>
   Widget build(BuildContext context) {
     final pieces = ref.watch(piecesProvider).pieces;
     final fills = ref.watch(arrangeProvider.select((s) => s.fills));
+    final drawer = ref.watch(fabricDrawerProvider);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -82,9 +110,13 @@ class _ArrangeCanvasState extends ConsumerState<ArrangeCanvas>
           builder: (context, _, _) => GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (details) {
-              final selected = ref.read(arrangeProvider).selectedId;
+              final arrange = ref.read(arrangeProvider);
               final piece = _pieceAt(details.localPosition);
-              if (selected != null && piece != null) _put(piece, selected);
+              if (piece == null) return;
+              // 고른 천이 없으면 이미 놓인 천을 다시 맞춘다.
+              final id =
+                  arrange.selectedId ?? arrange.fills[piece.key]?.fabricId;
+              if (id != null) _put(piece, id);
             },
             child: RepaintBoundary(
               child: CustomPaint(
@@ -96,9 +128,11 @@ class _ArrangeCanvasState extends ConsumerState<ArrangeCanvas>
                   pieces: pieces,
                   fills: {
                     for (final piece in pieces)
-                      if (fabricsById[fills[piece.key]] case final fabric?)
-                        piece.key: fabric,
+                      if (fills[piece.key] case final placement?)
+                        if (drawer.byId(placement.fabricId) case final fabric?)
+                          piece.key: (fabric: fabric, placement: placement),
                   },
+                  images: drawer.images,
                   hoverKey: _hoverKey,
                   bounceKey: _bounceKey,
                   bounce: _bounce,
@@ -118,6 +152,7 @@ class ArrangePainter extends CustomPainter {
     required this.frame,
     required this.pieces,
     required this.fills,
+    required this.images,
     required this.hoverKey,
     required this.bounceKey,
     required this.bounce,
@@ -127,8 +162,11 @@ class ArrangePainter extends CustomPainter {
   final Size frame;
   final List<Piece> pieces;
 
-  /// 조각 key마다 들어간 천.
-  final Map<String, Fabric> fills;
+  /// 조각 key마다 놓인 천.
+  final Map<String, ({Fabric fabric, Placement placement})> fills;
+
+  /// 사진 천의 그림.
+  final Map<String, ui.Image> images;
   final String? hoverKey;
   final String? bounceKey;
   final Animation<double> bounce;
@@ -141,7 +179,7 @@ class ArrangePainter extends CustomPainter {
 
     for (final piece in pieces) {
       final path = view.facePath(piece.face);
-      final fabric = fills[piece.key];
+      final fill = fills[piece.key];
       canvas.save();
       if (piece.key == bounceKey) {
         // 쏙 들어가며 살짝 튕긴다.
@@ -152,17 +190,15 @@ class ArrangePainter extends CustomPainter {
           ..scale(scale)
           ..translate(-center.dx, -center.dy);
       }
-      if (fabric != null) {
-        canvas.save();
-        canvas.clipPath(path);
-        paintFabric(
+      if (fill != null) {
+        paintPlacedFabric(
           canvas,
-          fabric,
-          path.getBounds(),
-          scale: view.scale,
-          anchor: view.origin,
+          clip: path,
+          view: view,
+          fabric: fill.fabric,
+          placement: fill.placement,
+          image: images[fill.fabric.id],
         );
-        canvas.restore();
       } else {
         canvas.drawPath(path, Paint()..color = AppColors.card);
         final spot = piece.face.labelSpot;

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// 천 무늬의 종류와 무늬 한 번이 반복되는 길이(cm).
 enum FabricPattern {
   solid(1),
@@ -7,7 +9,10 @@ enum FabricPattern {
   flowers(3),
   crosses(1.5),
   diagonal(1.2),
-  linen(0.5);
+  linen(0.5),
+
+  /// 내가 찍거나 고른 사진. 무늬는 사진 그대로다.
+  photo(1);
 
   const FabricPattern(this.periodCm);
 
@@ -21,6 +26,8 @@ class Fabric {
     required this.pattern,
     required this.base,
     required this.ink,
+    this.photo,
+    this.photoWidthCm,
   });
 
   final String id;
@@ -30,6 +37,12 @@ class Fabric {
   /// 바탕색과 무늬색 (0xAARRGGBB).
   final int base;
   final int ink;
+
+  /// 사진 천의 이미지(PNG)와, 그 사진 가로의 실제 길이(cm).
+  final Uint8List? photo;
+  final double? photoWidthCm;
+
+  bool get isPhoto => photo != null;
 }
 
 /// 내 천을 넣기 전에 바로 대 볼 수 있는 기본 천.
@@ -91,5 +104,3 @@ const builtInFabrics = [
     ink: 0xFF9DB5CC,
   ),
 ];
-
-final fabricsById = {for (final fabric in builtInFabrics) fabric.id: fabric};

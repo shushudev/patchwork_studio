@@ -6,11 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patchwork_studio/app/app.dart';
 import 'package:patchwork_studio/geometry/segment.dart';
+import 'package:patchwork_studio/models/sketch_line.dart';
 import 'package:patchwork_studio/providers/sketch_provider.dart';
 import 'package:patchwork_studio/screens/sketch/sketch_painter.dart';
 import 'package:patchwork_studio/screens/sketch/sketch_screen.dart';
 
 final _paper = find.byKey(const Key('sketch-paper'));
+
+/// 직선의 두 끝.
+Segment _straight(SketchLine line) =>
+    Segment(line.anchors.first.point, line.anchors.last.point);
 
 Future<void> _tapText(WidgetTester tester, String text) async {
   await tester.tap(find.text(text));
@@ -61,7 +66,7 @@ void main() {
     await _openSketch(tester);
     await _drag(tester, (20.3, 0.4), (19.8, 44.6));
 
-    _expectLine(_sketch(tester).lines.single.segment, _middle);
+    _expectLine(_straight(_sketch(tester).lines.single), _middle);
   });
 
   testWidgets('톡 건드린 것은 선이 되지 않는다', (tester) async {
@@ -78,7 +83,7 @@ void main() {
     expect(_painter(tester).gridStep, isNull);
     await _drag(tester, (20.4, 0), (20.4, 45));
 
-    final line = _sketch(tester).lines.single.segment;
+    final line = _straight(_sketch(tester).lines.single);
     expect(line.start.x, closeTo(20.4, 0.01));
     expect(line.start.y, 0);
   });
@@ -91,7 +96,7 @@ void main() {
     await _tapText(tester, '지우개');
     await _drag(tester, (5, 22), (25, 22));
     _expectLine(
-      _sketch(tester).lines.single.segment,
+      _straight(_sketch(tester).lines.single),
       const Segment(Point(40, 0), Point(40, 45)),
     );
 
@@ -130,7 +135,7 @@ void main() {
 
     await _drag(tester, (15.1, 20.1), (30.1, 24.9));
     _expectLine(
-      _sketch(tester).lines.single.segment,
+      _straight(_sketch(tester).lines.single),
       const Segment(Point(15, 20), Point(30, 25)),
     );
   });
@@ -151,7 +156,7 @@ void main() {
     await palm.moveBy(const Offset(30, 0));
     await palm.up();
     await tester.pump();
-    _expectLine(_sketch(tester).lines.single.segment, _middle);
+    _expectLine(_straight(_sketch(tester).lines.single), _middle);
   });
 
   testWidgets('그린 선이 있으면 나가기 전에 물어보고, 새로 시작하면 빈 종이다', (tester) async {

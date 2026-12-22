@@ -18,6 +18,7 @@ class Snapper {
     required this.lines,
     required this.radius,
     this.gridStep,
+    this.ends,
   });
 
   final double width;
@@ -30,6 +31,9 @@ class Snapper {
   /// null이면 격자에는 붙지 않는다.
   final double? gridStep;
 
+  /// 선 끝과 곡선의 점들. null이면 [lines]의 끝점을 쓴다.
+  final List<Point<double>>? ends;
+
   late final List<Segment> _frame = [
     Segment(const Point(0, 0), Point(width, 0)),
     Segment(Point(width, 0), Point(width, height)),
@@ -40,11 +44,36 @@ class Snapper {
   /// 틀 모서리, 선 끝, 선끼리 만나는 점.
   late final List<Point<double>> _corners = [
     for (final edge in _frame) edge.start,
-    for (final line in lines) ...[line.start, line.end],
-    for (var i = 0; i < lines.length; i++)
-      for (var j = i + 1; j < lines.length; j++)
-        if (lines[i].intersection(lines[j]) case final crossing?) crossing,
+    ...?ends,
+    if (ends == null)
+      for (final line in lines) ...[line.start, line.end],
+    ..._crossings(),
   ];
+
+  /// 선끼리 만나는 점. 곡선은 잘게 나눈 선분이 많아서 x 범위가 겹치는 것끼리만 견준다.
+  List<Point<double>> _crossings() {
+    final order = [for (var i = 0; i < lines.length; i++) i]
+      ..sort((a, b) => _minX(lines[a]).compareTo(_minX(lines[b])));
+    final result = <Point<double>>[];
+    for (var i = 0; i < order.length; i++) {
+      final a = lines[order[i]];
+      final right = max(a.start.x, a.end.x);
+      for (var j = i + 1; j < order.length; j++) {
+        final b = lines[order[j]];
+        if (_minX(b) > right) break;
+        final shared =
+            a.start == b.start ||
+            a.start == b.end ||
+            a.end == b.start ||
+            a.end == b.end;
+        if (shared) continue;
+        if (a.intersection(b) case final crossing?) result.add(crossing);
+      }
+    }
+    return result;
+  }
+
+  static double _minX(Segment s) => min(s.start.x, s.end.x);
 
   /// 모서리·선 끝 → 틀·다른 선 위의 격자 눈금 → 틀·다른 선 → 격자점 순서로 붙는다.
   Point<double> snap(Point<double> p) =>

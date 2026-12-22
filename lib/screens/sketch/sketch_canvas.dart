@@ -5,12 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../geometry/segment.dart';
+import '../../geometry/bezier.dart';
+import '../../geometry/shapes.dart';
 import '../../geometry/snap.dart';
 import '../../models/project.dart';
+import '../../models/sketch_line.dart';
 import '../../providers/pieces_provider.dart';
 import '../../providers/sketch_provider.dart';
 import '../../widgets/paper_view.dart';
+import 'pen_tool.dart';
 import 'sketch_painter.dart';
+
+/// 지금 누른 손가락·펜이 하는 일.
+enum _Mode { draw, erase, pen, shape, edit }
 
 /// 펜이나 한 손가락으로 긋고, 두 손가락으로 이동·확대하는 종이.
 class SketchCanvas extends ConsumerStatefulWidget {
@@ -30,6 +37,8 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
   static const _snapDistance = 10.0;
   static const _eraserRadius = 14.0;
   static const _minStroke = 12.0;
+  static const _grabDistance = 14.0;
+  static const _minPull = 6.0;
 
   Size _size = Size.zero;
   double _zoom = 1;
@@ -42,9 +51,27 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
 
   int? _strokePointer;
   bool _strokeByPen = false;
-  bool _strokeErases = false;
+  _Mode _mode = _Mode.draw;
+  bool get _erasing => _mode == _Mode.erase;
   final _trail = <Point<double>>[];
   final _erased = <int>{};
+
+  final _draft = PenDraft();
+
+  /// 도형 도구로 끌고 있는 도형.
+  Point<double>? _shapeFrom;
+  List<Anchor>? _shapeGhost;
+
+  /// 고치기 도구로 고른 선과, 지금 끌고 있는 모습.
+  int? _selectedId;
+  EditSession? _edit;
+  Snapper? _editSnapper;
+
+  /// 선이 바뀌지 않았으면 스냅 계산을 다시 하지 않는다.
+  Snapper? _snapperCache;
+  List<SketchLine>? _snapperLines;
+  double? _snapperScale;
+  double? _snapperGrid;
 
   Size get _frame => Size(widget.project.widthCm, widget.project.heightCm);
 
@@ -67,21 +94,43 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
       : null;
 
   Segment? get _straightened {
-    if (_strokePointer == null || _strokeErases || _trail.length < 2) {
+    if (_strokePointer == null || _erasing || _trail.length < 2) {
       return null;
     }
     final view = _view;
     if (_trail.first.distanceTo(_trail.last) * view.scale < _minStroke) {
       return null;
     }
-    return Snapper(
-      width: _frame.width,
-      height: _frame.height,
-      lines: [for (final line in ref.read(sketchProvider).lines) line.segment],
-      radius: _snapDistance / view.scale,
-      gridStep: _gridStep,
-    ).straighten(_trail.first, _trail.last);
+    return _snapper().straighten(_trail.first, _trail.last);
   }
+
+  Snapper _snapper() {
+    final lines = ref.read(sketchProvider).lines;
+    final scale = _view.scale, grid = _gridStep;
+    final cached = _snapperCache;
+    if (cached != null &&
+        identical(lines, _snapperLines) &&
+        scale == _snapperScale &&
+        grid == _snapperGrid) {
+      return cached;
+    }
+    _snapperLines = lines;
+    _snapperScale = scale;
+    _snapperGrid = grid;
+    return _snapperCache = _snapperFor(lines);
+  }
+
+  Snapper _snapperFor(List<SketchLine> lines) => Snapper(
+    width: _frame.width,
+    height: _frame.height,
+    lines: [for (final line in lines) ...line.segments],
+    ends: [for (final line in lines) ...line.corners],
+    radius: _snapDistance / _view.scale,
+    gridStep: _gridStep,
+  );
+
+  Point<double> _inFrame(Point<double> p) =>
+      Point(p.x.clamp(0.0, _frame.width), p.y.clamp(0.0, _frame.height));
 
   static bool _isPen(PointerEvent event) =>
       event.kind == PointerDeviceKind.stylus ||
@@ -109,8 +158,19 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
     if (event.pointer == _strokePointer) {
       final to = _view.toPaper(event.localPosition);
       setState(() {
-        if (_strokeErases) _eraseAlong(Segment(_trail.last, to));
-        _trail.add(to);
+        switch (_mode) {
+          case _Mode.pen:
+            _draft.drag(to, minPull: _minPull / _view.scale);
+          case _Mode.shape:
+            _shapeGhost = _shapeAt(to);
+          case _Mode.edit:
+            _edit?.drag(to, snap: (p) => _editSnapper!.snap(_inFrame(p)));
+          case _Mode.erase:
+            _eraseAlong(Segment(_trail.last, to));
+            _trail.add(to);
+          case _Mode.draw:
+            _trail.add(to);
+        }
       });
     }
     if (_touches.containsKey(event.pointer)) {
@@ -126,7 +186,14 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
     if (event.pointer == _strokePointer) {
       final to = _view.toPaper(event.localPosition);
       final notifier = ref.read(sketchProvider.notifier);
-      if (_strokeErases) {
+      if (_mode == _Mode.shape) {
+        notifier.addPath(_shapeAt(to), closed: true);
+      } else if (_mode == _Mode.pen) {
+        _draft.up();
+      } else if (_mode == _Mode.edit) {
+        final edit = _edit;
+        if (edit != null) notifier.reshape(edit.line.id, [...edit.anchors]);
+      } else if (_erasing) {
         notifier.erase({..._erased});
       } else {
         _trail.add(to);
@@ -155,11 +222,26 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
       _clearStroke();
       _strokePointer = event.pointer;
       _strokeByPen = byPen;
-      _strokeErases =
+      final tool = ref.read(sketchProvider).tool;
+      _mode =
           event.kind == PointerDeviceKind.invertedStylus ||
-          ref.read(sketchProvider).tool == SketchTool.eraser;
+              tool == SketchTool.eraser
+          ? _Mode.erase
+          : switch (tool) {
+              SketchTool.pen => _Mode.pen,
+              SketchTool.shape => _Mode.shape,
+              SketchTool.edit => _Mode.edit,
+              _ => _Mode.draw,
+            };
+      if (_mode == _Mode.pen) return _penDown(at);
+      if (_mode == _Mode.shape) {
+        _shapeFrom = at;
+        _shapeGhost = _shapeAt(at);
+        return;
+      }
+      if (_mode == _Mode.edit) return _editDown(at);
       _trail.add(at);
-      if (_strokeErases) _eraseAlong(Segment(at, at));
+      if (_erasing) _eraseAlong(Segment(at, at));
     });
   }
 
@@ -167,12 +249,73 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
     _strokePointer = null;
     _trail.clear();
     _erased.clear();
+    _draft.cancelPlacing();
+    _edit = null;
+    _shapeFrom = null;
+    _shapeGhost = null;
+  }
+
+  /// 조금만 끌었으면(톡 누르면) 틀의 1/4 크기로 누른 곳 가운데에 놓는다.
+  List<Anchor> _shapeAt(Point<double> to) {
+    final kind = ref.read(sketchProvider).shape;
+    final from = _shapeFrom!;
+    final box = from.distanceTo(to) * _view.scale < _minStroke
+        ? shapeBoxAround(kind, from, min(_frame.width, _frame.height) / 4)
+        : shapeBoxFromDrag(kind, from, to);
+    return shapeAnchors(kind, box);
+  }
+
+  void _penDown(Point<double> at) {
+    final scale = _view.scale;
+    final tap = _draft.down(
+      at,
+      place: _snapper().snap(_inFrame(at)),
+      near: _grabDistance / scale,
+    );
+    if (tap != PenTap.added) {
+      _strokePointer = null;
+      _finishDraft(closed: tap == PenTap.close);
+    }
+  }
+
+  /// 그리던 곡선을 저장한다. 점이 모자라면 버린다.
+  void _finishDraft({required bool closed}) {
+    if (_draft.canFinish(closed: closed)) {
+      ref.read(sketchProvider.notifier).addPath([
+        ..._draft.anchors,
+      ], closed: closed);
+    }
+    _draft.clear();
+  }
+
+  void _editDown(Point<double> at) {
+    final lines = ref.read(sketchProvider).lines;
+    SketchLine? selected;
+    for (final line in lines) {
+      if (line.id == _selectedId) selected = line;
+    }
+    final edit = EditSession.grab(
+      at,
+      selected: selected,
+      lines: lines,
+      near: _grabDistance / _view.scale,
+    );
+    _edit = edit;
+    _selectedId = edit?.line.id;
+    if (edit != null) {
+      _editSnapper = _snapperFor([
+        for (final line in lines)
+          if (line.id != edit.line.id) line,
+      ]);
+    }
   }
 
   void _eraseAlong(Segment rub) {
     final radius = _eraserRadius / _view.scale;
     for (final line in ref.read(sketchProvider).lines) {
-      if (line.segment.distanceToSegment(rub) <= radius) _erased.add(line.id);
+      if (line.segments.any((s) => s.distanceToSegment(rub) <= radius)) {
+        _erased.add(line.id);
+      }
     }
   }
 
@@ -202,12 +345,33 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
   @override
   Widget build(BuildContext context) {
     final sketch = ref.watch(sketchProvider);
+    ref.listen(sketchProvider.select((s) => s.tool), (previous, next) {
+      // 다른 도구로 바꾸면 그리던 곡선은 열린 채로 저장한다.
+      if (previous == SketchTool.pen && next != SketchTool.pen) {
+        setState(() => _finishDraft(closed: false));
+      }
+      if (next != SketchTool.edit) setState(() => _selectedId = null);
+    });
+    final edit = _edit;
+    final lines = [
+      for (final line in sketch.lines)
+        if (!_erased.contains(line.id))
+          edit != null && line.id == edit.line.id
+              ? line.withAnchors(edit.anchors)
+              : line,
+      if (_shapeGhost case final ghost?)
+        SketchLine(id: -1, anchors: ghost, closed: true),
+    ];
+    SketchLine? selected;
+    for (final line in lines) {
+      if (line.id == _selectedId) selected = line;
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
         _size = constraints.biggest;
         _pan = _clampPan(_pan);
-        return Listener(
+        final listener = Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: _onDown,
           onPointerMove: _onMove,
@@ -221,16 +385,44 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
                 view: _view,
                 frame: _frame,
                 pieces: ref.watch(piecesProvider).pieces,
-                lines: [
-                  for (final line in sketch.lines)
-                    if (!_erased.contains(line.id)) line,
-                ],
+                lines: lines,
+                selected: selected,
+                draft: [..._draft.anchors],
                 gridStep: _gridStep,
-                trail: _strokeErases ? const [] : _trail,
+                trail: _erasing ? const [] : _trail,
                 preview: _straightened,
               ),
             ),
           ),
+        );
+        if (_draft.isEmpty) return listener;
+        return Stack(
+          children: [
+            Positioned.fill(child: listener),
+            Positioned(
+              top: 8,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => setState(_draft.removeLast),
+                      icon: const Icon(Icons.backspace_outlined),
+                      label: const Text('한 점 지우기'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () =>
+                          setState(() => _finishDraft(closed: false)),
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('다 그렸어요'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

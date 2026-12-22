@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../geometry/bezier.dart';
 import '../../geometry/segment.dart';
+import '../../geometry/shapes.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/sketch_provider.dart';
 import 'divide_dialog.dart';
@@ -33,6 +35,24 @@ class SketchToolbar extends ConsumerWidget {
               icon: const Icon(Icons.edit_rounded),
               selected: sketch.tool == SketchTool.pencil,
               onTap: () => notifier.selectTool(SketchTool.pencil),
+            ),
+            _ToolButton(
+              label: '곡선 펜',
+              icon: const Icon(Icons.draw_rounded),
+              selected: sketch.tool == SketchTool.pen,
+              onTap: () => notifier.selectTool(SketchTool.pen),
+            ),
+            _ToolButton(
+              label: '도형',
+              icon: const Icon(Icons.category_outlined),
+              selected: sketch.tool == SketchTool.shape,
+              onTap: () => _pickShape(context, ref),
+            ),
+            _ToolButton(
+              label: '고치기',
+              icon: const Icon(Icons.open_with_rounded),
+              selected: sketch.tool == SketchTool.edit,
+              onTap: () => notifier.selectTool(SketchTool.edit),
             ),
             _ToolButton(
               label: '지우개',
@@ -84,6 +104,105 @@ Future<void> _divide(BuildContext context, WidgetRef ref) async {
     ),
   );
   if (lines != null) ref.read(sketchProvider.notifier).replaceLines(lines);
+}
+
+Future<void> _pickShape(BuildContext context, WidgetRef ref) async {
+  final current = ref.read(sketchProvider).shape;
+  final picked = await showDialog<ShapeKind>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('어떤 도형을 놓을까요?'),
+      content: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          for (final kind in ShapeKind.values)
+            _ShapeChoice(
+              kind: kind,
+              selected: kind == current,
+              onTap: () => Navigator.of(context).pop(kind),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (picked != null) ref.read(sketchProvider.notifier).selectShape(picked);
+}
+
+class _ShapeChoice extends StatelessWidget {
+  const _ShapeChoice({
+    required this.kind,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ShapeKind kind;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        width: 92,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.pink : AppColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.line, width: 1.5),
+        ),
+        child: Column(
+          children: [
+            CustomPaint(
+              size: const Size.square(48),
+              painter: _ShapeIconPainter(kind),
+            ),
+            const SizedBox(height: 6),
+            Text(kind.label),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShapeIconPainter extends CustomPainter {
+  const _ShapeIconPainter(this.kind);
+
+  final ShapeKind kind;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = shapeBoxAround(
+      kind,
+      Point(size.width / 2, size.height / 2),
+      size.shortestSide * 0.9,
+    );
+    final path = Path();
+    for (final (i, s) in flattenPath(
+      shapeAnchors(kind, box),
+      closed: true,
+      tolerance: 0.2,
+    ).indexed) {
+      if (i == 0) path.moveTo(s.start.x, s.start.y);
+      path.lineTo(s.end.x, s.end.y);
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = AppColors.butter);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.pencil
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ShapeIconPainter old) => old.kind != kind;
 }
 
 class _ToolButton extends StatelessWidget {

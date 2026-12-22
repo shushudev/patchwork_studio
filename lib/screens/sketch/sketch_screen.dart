@@ -101,6 +101,10 @@ class _Hint extends ConsumerWidget {
     final step = formatCm(gridStepFor(project.widthCm, project.heightCm));
     final hint = switch (sketch.tool) {
       SketchTool.eraser => '지우고 싶은 선을 쓱쓱 문질러 보세요.',
+      SketchTool.pen => '톡 누르면 꺾인 점, 누른 채 끌면 둥근 점이 생겨요. 첫 점을 누르면 닫혀요.',
+      SketchTool.shape =>
+        '종이 위에서 끌면 ${sketch.shape.label}이(가) 그 크기로 놓여요. 톡 누르면 알맞은 크기로 놓여요.',
+      SketchTool.edit => '선을 눌러 고르고, 점(■)이나 손잡이(●)를 끌어 고쳐 보세요.',
       SketchTool.pencil when sketch.lines.isEmpty =>
         '틀 안에 조각 나눌 선을 쓱 그어 보세요. 반듯하게 펴 드릴게요.',
       SketchTool.pencil => '선 끝을 틀이나 다른 선 가까이에 대면 착 붙어요.',

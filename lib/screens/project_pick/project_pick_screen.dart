@@ -6,14 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app.dart';
 import '../../models/project.dart';
 import '../../providers/project_provider.dart';
-import '../../widgets/paper_background.dart';
+import '../../app/theme/vintage_colors.dart';
+import '../../app/theme/vintage_text.dart';
+import '../../app/theme/vintage_theme.dart';
+import '../../widgets/vintage/paper_background.dart';
+import '../../widgets/vintage/sewing_notions.dart';
+import '../../widgets/vintage/tape_label.dart';
 import 'project_card.dart';
 import 'project_setup_dialog.dart';
 
 class ProjectPickScreen extends ConsumerWidget {
   const ProjectPickScreen({super.key});
 
-  static const _gap = 22.0;
+  static const _gap = 26.0;
+
+  /// 카드마다 다른 기울기(라디안, 1도 안쪽).
+  static const _tilts = [-0.012, 0.009, -0.006, 0.013, -0.01, 0.007];
 
   Future<void> _pick(
     BuildContext context,
@@ -22,6 +30,7 @@ class ProjectPickScreen extends ConsumerWidget {
   ) async {
     final project = await showDialog<Project>(
       context: context,
+      barrierColor: VintageColors.ink.withValues(alpha: 0.35),
       builder: (_) => ProjectSetupDialog(kind: kind),
     );
     if (project == null || !context.mounted) return;
@@ -31,50 +40,84 @@ class ProjectPickScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
-
-    return Scaffold(
-      // 입력 창 키보드가 올라와도 뒤의 카드가 찌그러지지 않게 한다.
-      resizeToAvoidBottomInset: false,
-      body: PaperBackground(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(40, 28, 40, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('오늘은 뭘 만들어 볼까요?', style: text.headlineLarge),
-                const SizedBox(height: 4),
-                Text('마음에 드는 카드를 콕 눌러 보세요.', style: text.bodyLarge),
-                const SizedBox(height: 22),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      const bottom = 28.0;
-                      final fitted =
-                          (constraints.maxHeight - bottom - _gap) / 2;
-                      return GridView.count(
-                        clipBehavior: Clip.none,
-                        padding: const EdgeInsets.only(bottom: bottom),
-                        crossAxisCount: 3,
-                        mainAxisSpacing: _gap,
-                        crossAxisSpacing: _gap,
-                        childAspectRatio:
-                            (constraints.maxWidth - _gap * 2) /
-                            3 /
-                            max(fitted, 230),
-                        children: [
-                          for (final kind in ProjectKind.values)
-                            ProjectCard(
-                              kind: kind,
-                              onTap: () => _pick(context, ref, kind),
+    // 빈티지 디자인은 우선 이 화면에만 입힌다.
+    return Theme(
+      data: buildVintageTheme(),
+      child: Scaffold(
+        // 입력 창 키보드가 올라와도 뒤의 카드가 찌그러지지 않게 한다.
+        resizeToAvoidBottomInset: false,
+        body: PaperBackground(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(40, 28, 40, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const TapeLabel(
+                              child: Text(
+                                '오늘은 뭘 만들어 볼까요?',
+                                style: VintageText.title,
+                              ),
                             ),
-                        ],
-                      );
-                    },
+                            const SizedBox(height: 10),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Text(
+                                '마음에 드는 카드를 콕 눌러 보세요.',
+                                style: VintageText.handNote,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SpoolAndPin(),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 18),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        const bottom = 28.0;
+                        // 좁은 화면에서는 두 장씩 놓는다.
+                        final columns = constraints.maxWidth < 700 ? 2 : 3;
+                        // 글자를 키워도 카드 안 글자가 넘치지 않을 만큼은 높게 둔다.
+                        final textScale = MediaQuery.textScalerOf(
+                          context,
+                        ).scale(1);
+                        final minHeight = max(230.0, 140 + 80 * textScale);
+                        final fitted =
+                            (constraints.maxHeight - bottom - _gap) / 2;
+                        return GridView.count(
+                          clipBehavior: Clip.none,
+                          padding: const EdgeInsets.only(bottom: bottom),
+                          crossAxisCount: columns,
+                          mainAxisSpacing: _gap,
+                          crossAxisSpacing: _gap,
+                          childAspectRatio:
+                              (constraints.maxWidth - _gap * (columns - 1)) /
+                              columns /
+                              max(fitted, minHeight),
+                          children: [
+                            for (final kind in ProjectKind.values)
+                              ProjectCard(
+                                kind: kind,
+                                tilt: _tilts[kind.index % _tilts.length],
+                                onTap: () => _pick(context, ref, kind),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

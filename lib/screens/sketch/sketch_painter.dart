@@ -3,9 +3,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../geometry/bezier.dart';
 import '../../geometry/segment.dart';
 import '../../models/piece.dart';
 import '../../models/sketch_line.dart';
+import 'pen_tool.dart';
 import '../../widgets/paper_view.dart';
 
 class SketchPainter extends CustomPainter {
@@ -17,6 +19,8 @@ class SketchPainter extends CustomPainter {
     required this.gridStep,
     required this.trail,
     required this.preview,
+    this.selected,
+    this.draft = const [],
   });
 
   final SketchViewport view;
@@ -37,6 +41,12 @@ class SketchPainter extends CustomPainter {
   /// 손을 떼면 남게 될 곧은 선.
   final Segment? preview;
 
+  /// 고치기 도구로 고른 선. 점과 손잡이를 보여 준다.
+  final SketchLine? selected;
+
+  /// 곡선 펜으로 그리고 있는 점들.
+  final List<Anchor> draft;
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
@@ -55,10 +65,18 @@ class SketchPainter extends CustomPainter {
     _paintGrid(canvas, rect);
 
     for (final line in lines) {
-      _paintPencil(canvas, line.segment);
+      _paintPencilPath(canvas, _anchorsPath(line.anchors, line.closed));
     }
     canvas.drawRect(rect, frameStroke);
     _paintStroke(canvas);
+    if (selected case final line?) {
+      _paintCorners(canvas, EditSession.cornersOf(line));
+      _paintAnchors(canvas, line.anchors);
+    }
+    if (draft.isNotEmpty) {
+      _paintPencilPath(canvas, _anchorsPath(draft, false));
+      _paintAnchors(canvas, draft, closeHint: draft.length >= 2);
+    }
   }
 
   void _paintGrid(Canvas canvas, Rect rect) {
@@ -77,20 +95,108 @@ class SketchPainter extends CustomPainter {
     }
   }
 
-  /// 진한 선 위에 옅은 선을 살짝 어긋나게 겹쳐 연필 느낌을 낸다.
-  void _paintPencil(Canvas canvas, Segment segment) {
-    final a = view.toScreen(segment.start), b = view.toScreen(segment.end);
-    final paint = Paint()
+  Path _anchorsPath(List<Anchor> anchors, bool closed) {
+    final path = Path();
+    if (anchors.isEmpty) return path;
+    final first = view.toScreen(anchors.first.point);
+    path.moveTo(first.dx, first.dy);
+    final n = anchors.length;
+    for (var i = 0; i < (closed ? n : n - 1); i++) {
+      final a = anchors[i], b = anchors[(i + 1) % n];
+      final end = view.toScreen(b.point);
+      if (a.handleOut == null && b.handleIn == null) {
+        path.lineTo(end.dx, end.dy);
+      } else {
+        final c1 = view.toScreen(a.handleOut ?? a.point);
+        final c2 = view.toScreen(b.handleIn ?? b.point);
+        path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
+      }
+    }
+    if (closed) path.close();
+    return path;
+  }
+
+  /// 점은 네모, 손잡이는 동그라미로 그린다. [closeHint]면 첫 점을 크게 그려 닫을 수 있다고 알린다.
+  void _paintAnchors(
+    Canvas canvas,
+    List<Anchor> anchors, {
+    bool closeHint = false,
+  }) {
+    final outline = Paint()
       ..color = AppColors.pencil
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(a, b, paint);
-    canvas.drawLine(
-      a + const Offset(0.8, 1),
-      b + const Offset(-0.6, 1.2),
-      paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final fill = Paint()..color = AppColors.card;
+    final arm = Paint()
+      ..color = AppColors.pencilLight
+      ..strokeWidth = 1.2;
+    for (var i = 0; i < anchors.length; i++) {
+      final a = anchors[i];
+      final p = view.toScreen(a.point);
+      for (final handle in [a.handleIn, a.handleOut]) {
+        if (handle == null) continue;
+        final h = view.toScreen(handle);
+        canvas.drawLine(p, h, arm);
+        canvas.drawCircle(h, 5, Paint()..color = AppColors.pink);
+        canvas.drawCircle(h, 5, outline);
+      }
+      final half = i == 0 && closeHint ? 7.0 : 5.0;
+      final box = Rect.fromCenter(center: p, width: half * 2, height: half * 2);
+      canvas.drawRect(box, fill);
+      canvas.drawRect(box, outline);
+    }
+  }
+
+  /// 닫힌 모양을 감싸는 점선 네모와, 키우기·줄이기 귀퉁이.
+  void _paintCorners(Canvas canvas, List<Point<double>> corners) {
+    if (corners.isEmpty) return;
+    final points = [for (final c in corners) view.toScreen(c)];
+    paintDashedPath(
+      canvas,
+      Path()..addPolygon(points, true),
+      Paint()
+        ..color = AppColors.pencilLight
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    for (final p in points) {
+      final box = Rect.fromCenter(center: p, width: 12, height: 12);
+      canvas.drawRect(box, Paint()..color = AppColors.mint);
+      canvas.drawRect(
+        box,
+        Paint()
+          ..color = AppColors.pencil
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
+  }
+
+  void _paintPencil(Canvas canvas, Segment segment) => _paintPencilPath(
+    canvas,
+    Path()
+      ..moveTo(view.toScreen(segment.start).dx, view.toScreen(segment.start).dy)
+      ..lineTo(view.toScreen(segment.end).dx, view.toScreen(segment.end).dy),
+  );
+
+  /// 진한 선 위에 옅은 선을 살짝 어긋나게 겹쳐 연필 느낌을 낸다.
+  void _paintPencilPath(Canvas canvas, Path path) {
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.pencil
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawPath(
+      path.shift(const Offset(0.7, 1.1)),
+      Paint()
         ..color = AppColors.pencil.withValues(alpha: 0.35)
-        ..strokeWidth = 1.6,
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round,
     );
   }
 

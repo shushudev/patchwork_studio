@@ -2,7 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../app/theme.dart';
+import '../../app/theme/vintage_colors.dart';
+import '../../widgets/vintage/stitch_border.dart';
 import '../../models/project.dart';
 
 /// 작품 종류를 연필로 끄적인 듯한 그림으로 보여 준다.
@@ -29,7 +30,7 @@ class _IllustrationPainter extends CustomPainter {
   final ProjectKind kind;
 
   static final _pencil = Paint()
-    ..color = AppColors.pencil
+    ..color = VintageColors.ink
     ..style = PaintingStyle.stroke
     ..strokeWidth = 2
     ..strokeCap = StrokeCap.round
@@ -82,11 +83,11 @@ class _IllustrationPainter extends CustomPainter {
 
   void _patches(Canvas canvas, Random random, Rect rect, int cols, int rows) {
     const colors = [
-      AppColors.pink,
-      AppColors.butter,
-      AppColors.mint,
-      AppColors.sky,
-      AppColors.peach,
+      VintageColors.dustyRose,
+      VintageColors.mustard,
+      VintageColors.sage,
+      VintageColors.fadedDenim,
+      VintageColors.kraftDeep,
     ];
     final w = rect.width / cols, h = rect.height / rows;
     for (var row = 0; row < rows; row++) {
@@ -97,14 +98,32 @@ class _IllustrationPainter extends CustomPainter {
         );
       }
     }
-    for (var col = 0; col <= cols; col++) {
+    // 조각 사이 솔기는 실땀으로, 바깥 둘레는 진한 선으로.
+    for (var col = 1; col < cols; col++) {
       final x = rect.left + col * w;
-      _line(canvas, random, Offset(x, rect.top), Offset(x, rect.bottom));
+      _seam(canvas, Offset(x, rect.top), Offset(x, rect.bottom));
     }
-    for (var row = 0; row <= rows; row++) {
+    for (var row = 1; row < rows; row++) {
       final y = rect.top + row * h;
-      _line(canvas, random, Offset(rect.left, y), Offset(rect.right, y));
+      _seam(canvas, Offset(rect.left, y), Offset(rect.right, y));
     }
+    _line(canvas, random, rect.topLeft, rect.topRight);
+    _line(canvas, random, rect.topRight, rect.bottomRight);
+    _line(canvas, random, rect.bottomRight, rect.bottomLeft);
+    _line(canvas, random, rect.bottomLeft, rect.topLeft);
+  }
+
+  void _seam(Canvas canvas, Offset a, Offset b) {
+    paintRunningStitch(
+      canvas,
+      Path()
+        ..moveTo(a.dx, a.dy)
+        ..lineTo(b.dx, b.dy),
+      color: VintageColors.linenLight,
+      stitch: 4,
+      gap: 3,
+      width: 1.6,
+    );
   }
 
   /// 손으로 그은 것처럼 살짝 휜 선.
@@ -132,7 +151,7 @@ class _IllustrationPainter extends CustomPainter {
   }
 
   void _button(Canvas canvas, Offset center) {
-    canvas.drawCircle(center, 7, Paint()..color = AppColors.card);
+    canvas.drawCircle(center, 7, Paint()..color = VintageColors.linenLight);
     canvas.drawCircle(center, 7, _pencil);
   }
 

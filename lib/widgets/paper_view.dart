@@ -11,14 +11,30 @@ class SketchViewport {
   const SketchViewport({required this.scale, required this.origin});
 
   /// [area] 가운데에 [frame](cm)이 꽉 차게 놓이도록 맞춘다.
-  factory SketchViewport.fit(Size area, Size frame, {double margin = 36}) {
+  factory SketchViewport.fit(Size area, Size frame, {double margin = 36}) =>
+      SketchViewport.fitBounds(
+        area,
+        Rectangle(0, 0, frame.width, frame.height),
+        margin: margin,
+      );
+
+  /// [area] 가운데에 종이 위의 [bounds](cm)가 꽉 차게 놓이도록 맞춘다.
+  factory SketchViewport.fitBounds(
+    Size area,
+    Rectangle<double> bounds, {
+    double margin = 36,
+  }) {
     final scale = min(
-      max(area.width - margin * 2, 1) / frame.width,
-      max(area.height - margin * 2, 1) / frame.height,
+      max(area.width - margin * 2, 1) / bounds.width,
+      max(area.height - margin * 2, 1) / bounds.height,
+    );
+    final middle = Offset(
+      bounds.left + bounds.width / 2,
+      bounds.top + bounds.height / 2,
     );
     return SketchViewport(
       scale: scale,
-      origin: area.center(Offset.zero) - frame.center(Offset.zero) * scale,
+      origin: area.center(Offset.zero) - middle * scale,
     );
   }
 

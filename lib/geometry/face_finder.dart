@@ -88,14 +88,28 @@ FaceResult findFaces({
   ];
 
   // 1. 쪼개기
+  // 가까운 꼭짓점을 빨리 찾도록 칸(격자)마다 나눠 담는다.
   final vertices = <Point<double>>[];
+  final cellSize = tolerance * 4;
+  final cells = <(int, int), List<int>>{};
+  (int, int) cellOf(Point<double> p) =>
+      ((p.x / cellSize).floor(), (p.y / cellSize).floor());
   int vertexAt(Point<double> p) {
-    for (var i = 0; i < vertices.length; i++) {
-      if (vertices[i].distanceTo(p) <= tolerance) return i;
+    final (cx, cy) = cellOf(p);
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dy = -1; dy <= 1; dy++) {
+        for (final i in cells[(cx + dx, cy + dy)] ?? const <int>[]) {
+          if (vertices[i].distanceTo(p) <= tolerance) return i;
+        }
+      }
     }
     vertices.add(p);
+    cells.putIfAbsent((cx, cy), () => []).add(vertices.length - 1);
     return vertices.length - 1;
   }
+
+  // 곡선은 선분이 많아서, 둘러싼 네모가 겹치는 선분끼리만 견준다.
+  final neighbors = _overlapping(segments, tolerance);
 
   final around = <int, Set<int>>{};
   for (var i = 0; i < segments.length; i++) {
@@ -107,8 +121,7 @@ FaceResult findFaces({
             .clamp(0.0, 1.0);
 
     final cuts = <double>{0, 1};
-    for (var j = 0; j < segments.length; j++) {
-      if (i == j) continue;
+    for (final j in neighbors[i]) {
       final other = segments[j];
       if (s.intersection(other) case final crossing?) cuts.add(at(crossing));
       for (final end in [other.start, other.end]) {
@@ -248,4 +261,32 @@ Polygon _withoutStraightCorners(List<Point<double>> points) {
     }
   }
   return Polygon(kept);
+}
+
+/// 선분마다, 둘러싼 네모가 [slack]만큼 넓혀서 겹치는 다른 선분들.
+List<List<int>> _overlapping(List<Segment> segments, double slack) {
+  final result = [for (final _ in segments) <int>[]];
+  final order = [for (var i = 0; i < segments.length; i++) i]
+    ..sort(
+      (a, b) => min(
+        segments[a].start.x,
+        segments[a].end.x,
+      ).compareTo(min(segments[b].start.x, segments[b].end.x)),
+    );
+  for (var k = 0; k < order.length; k++) {
+    final a = segments[order[k]];
+    final right = max(a.start.x, a.end.x) + slack;
+    final top = min(a.start.y, a.end.y) - slack;
+    final bottom = max(a.start.y, a.end.y) + slack;
+    for (var m = k + 1; m < order.length; m++) {
+      final b = segments[order[m]];
+      if (min(b.start.x, b.end.x) > right) break;
+      if (max(b.start.y, b.end.y) < top || min(b.start.y, b.end.y) > bottom) {
+        continue;
+      }
+      result[order[k]].add(order[m]);
+      result[order[m]].add(order[k]);
+    }
+  }
+  return result;
 }

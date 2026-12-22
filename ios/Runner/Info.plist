@@ -22,6 +22,10 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>천 사진을 찍으려면 카메라가 필요해요.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>사진첩에 있는 천 사진을 가져오려면 사진 접근이 필요해요.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
