@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../geometry/segment.dart';
 import '../../geometry/snap.dart';
 import '../../models/project.dart';
+import '../../providers/pieces_provider.dart';
 import '../../providers/sketch_provider.dart';
+import '../../widgets/paper_view.dart';
 import 'sketch_painter.dart';
 
 /// 펜이나 한 손가락으로 긋고, 두 손가락으로 이동·확대하는 종이.
@@ -218,6 +220,7 @@ class _SketchCanvasState extends ConsumerState<SketchCanvas> {
               painter: SketchPainter(
                 view: _view,
                 frame: _frame,
+                pieces: ref.watch(piecesProvider).pieces,
                 lines: [
                   for (final line in sketch.lines)
                     if (!_erased.contains(line.id)) line,

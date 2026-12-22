@@ -44,9 +44,13 @@ class Project {
   String get sizeLabel => formatSize(widthCm, heightCm);
 }
 
-/// 45.0은 '45', 10.5는 '10.5'로 적는다.
-String formatCm(double cm) =>
-    cm == cm.roundToDouble() ? cm.toStringAsFixed(0) : cm.toStringAsFixed(1);
+/// 소수 한 자리까지 반올림해서 45.0은 '45', 10.5는 '10.5'로 적는다.
+String formatCm(double cm) {
+  final rounded = (cm * 10).round() / 10;
+  return rounded == rounded.roundToDouble()
+      ? rounded.toStringAsFixed(0)
+      : rounded.toStringAsFixed(1);
+}
 
 String formatSize(double width, double height) =>
     '${formatCm(width)} × ${formatCm(height)}cm';

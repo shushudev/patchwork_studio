@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../geometry/segment.dart';
+import '../../providers/project_provider.dart';
 import '../../providers/sketch_provider.dart';
+import 'divide_dialog.dart';
 
 class SketchToolbar extends ConsumerWidget {
   const SketchToolbar({super.key});
@@ -58,11 +61,29 @@ class SketchToolbar extends ConsumerWidget {
               selected: sketch.showGrid,
               onTap: notifier.toggleGrid,
             ),
+            _ToolButton(
+              label: '똑같이 나누기',
+              icon: const Icon(Icons.window_rounded),
+              onTap: () => _divide(context, ref),
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+Future<void> _divide(BuildContext context, WidgetRef ref) async {
+  final project = ref.read(currentProjectProvider);
+  if (project == null) return;
+  final lines = await showDialog<List<Segment>>(
+    context: context,
+    builder: (_) => DivideDialog(
+      project: project,
+      hasLines: ref.read(sketchProvider).lines.isNotEmpty,
+    ),
+  );
+  if (lines != null) ref.read(sketchProvider.notifier).replaceLines(lines);
 }
 
 class _ToolButton extends StatelessWidget {

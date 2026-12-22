@@ -1,0 +1,90 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'project_provider.dart';
+
+/// 천 대신 고르면 칸을 비우는 도구.
+const emptyFabricId = 'empty';
+
+class ArrangeState {
+  const ArrangeState({
+    this.fills = const {},
+    this.undoStack = const [],
+    this.redoStack = const [],
+    this.selectedId,
+  });
+
+  /// 조각 모양(Piece.key)마다 넣은 천의 id. 선을 고쳐도 모양이 같으면 남는다.
+  final Map<String, String> fills;
+  final List<Map<String, String>> undoStack;
+  final List<Map<String, String>> redoStack;
+
+  /// 고른 천의 id, 또는 [emptyFabricId]. 아무것도 안 골랐으면 null.
+  final String? selectedId;
+
+  bool get canUndo => undoStack.isNotEmpty;
+  bool get canRedo => redoStack.isNotEmpty;
+
+  ArrangeState copyWith({
+    Map<String, String>? fills,
+    List<Map<String, String>>? undoStack,
+    List<Map<String, String>>? redoStack,
+    String? Function()? selectedId,
+  }) => ArrangeState(
+    fills: fills ?? this.fills,
+    undoStack: undoStack ?? this.undoStack,
+    redoStack: redoStack ?? this.redoStack,
+    selectedId: selectedId == null ? this.selectedId : selectedId(),
+  );
+}
+
+final arrangeProvider = NotifierProvider<ArrangeNotifier, ArrangeState>(
+  ArrangeNotifier.new,
+);
+
+class ArrangeNotifier extends Notifier<ArrangeState> {
+  @override
+  ArrangeState build() {
+    ref.watch(currentProjectProvider);
+    return const ArrangeState();
+  }
+
+  /// 같은 것을 다시 누르면 고르기를 푼다.
+  void select(String id) => state = state.copyWith(
+    selectedId: () => state.selectedId == id ? null : id,
+  );
+
+  /// [fabricId]가 [emptyFabricId]면 칸을 비운다. 바뀐 게 없으면 false.
+  bool put(String pieceKey, String fabricId) {
+    final fills = {...state.fills};
+    if (fabricId == emptyFabricId) {
+      if (fills.remove(pieceKey) == null) return false;
+    } else {
+      if (fills[pieceKey] == fabricId) return false;
+      fills[pieceKey] = fabricId;
+    }
+    state = state.copyWith(
+      fills: fills,
+      undoStack: [...state.undoStack, state.fills],
+      redoStack: const [],
+    );
+    return true;
+  }
+
+  void undo() {
+    if (!state.canUndo) return;
+    state = state.copyWith(
+      fills: state.undoStack.last,
+      undoStack: state.undoStack.sublist(0, state.undoStack.length - 1),
+      redoStack: [...state.redoStack, state.fills],
+    );
+  }
+
+  void redo() {
+    if (!state.canRedo) return;
+    state = state.copyWith(
+      fills: state.redoStack.last,
+      undoStack: [...state.undoStack, state.fills],
+      redoStack: state.redoStack.sublist(0, state.redoStack.length - 1),
+    );
+  }
+}

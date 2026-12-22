@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../screens/arrange/arrange_screen.dart';
+import '../screens/pattern/pattern_screen.dart';
 import '../screens/project_pick/project_pick_screen.dart';
 import '../screens/sketch/sketch_screen.dart';
 import 'theme.dart';
@@ -7,6 +9,8 @@ import 'theme.dart';
 abstract final class AppRoutes {
   static const projectPick = '/';
   static const sketch = '/sketch';
+  static const pattern = '/pattern';
+  static const arrange = '/arrange';
 }
 
 class PatchworkApp extends StatelessWidget {
@@ -22,6 +26,8 @@ class PatchworkApp extends StatelessWidget {
       routes: {
         AppRoutes.projectPick: (_) => const ProjectPickScreen(),
         AppRoutes.sketch: (_) => const SketchScreen(),
+        AppRoutes.pattern: (_) => const PatternScreen(),
+        AppRoutes.arrange: (_) => const ArrangeScreen(),
       },
     );
   }

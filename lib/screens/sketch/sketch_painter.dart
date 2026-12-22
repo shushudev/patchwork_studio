@@ -4,31 +4,16 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../../geometry/segment.dart';
+import '../../models/piece.dart';
 import '../../models/sketch_line.dart';
-
-/// 종이 위의 cm 좌표와 화면 좌표를 서로 바꿔 준다.
-class SketchViewport {
-  const SketchViewport({required this.scale, required this.origin});
-
-  /// 1cm가 화면에서 차지하는 길이.
-  final double scale;
-
-  /// 바깥 틀 왼쪽 위의 화면 위치.
-  final Offset origin;
-
-  Offset toScreen(Point<double> p) => origin + Offset(p.x, p.y) * scale;
-
-  Point<double> toPaper(Offset position) {
-    final p = (position - origin) / scale;
-    return Point(p.dx, p.dy);
-  }
-}
+import '../../widgets/paper_view.dart';
 
 class SketchPainter extends CustomPainter {
   const SketchPainter({
     required this.view,
     required this.frame,
     required this.lines,
+    required this.pieces,
     required this.gridStep,
     required this.trail,
     required this.preview,
@@ -39,6 +24,9 @@ class SketchPainter extends CustomPainter {
   /// 바깥 틀의 크기(cm).
   final Size frame;
   final List<SketchLine> lines;
+
+  /// 선으로 닫힌 칸. 두 칸 이상이면 연하게 칠한다.
+  final List<Piece> pieces;
 
   /// null이면 격자를 그리지 않는다.
   final double? gridStep;
@@ -53,26 +41,23 @@ class SketchPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
     final rect = view.origin & (frame * view.scale);
-    canvas.drawRect(
-      rect.shift(const Offset(0, 4)),
-      Paint()
-        ..color = const Color(0x225B5048)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-    canvas.drawRect(rect, Paint()..color = AppColors.card);
+    paintPaperCard(canvas, rect);
+    if (pieces.length > 1) {
+      for (final piece in pieces) {
+        canvas.drawPath(
+          view.facePath(piece.face),
+          Paint()
+            ..color = pieceTints[(piece.number - 1) % pieceTints.length]
+                .withValues(alpha: 0.4),
+        );
+      }
+    }
     _paintGrid(canvas, rect);
 
     for (final line in lines) {
       _paintPencil(canvas, line.segment);
     }
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..color = AppColors.pencil
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5
-        ..strokeJoin = StrokeJoin.round,
-    );
+    canvas.drawRect(rect, frameStroke);
     _paintStroke(canvas);
   }
 

@@ -60,6 +60,11 @@ class SketchNotifier extends Notifier<SketchState> {
   void addLine(Segment segment) =>
       _change([...state.lines, SketchLine(id: _nextId++, segment: segment)]);
 
+  /// 지금 선을 모두 [segments]로 바꾼다. 되돌리기 한 번이면 돌아온다.
+  void replaceLines(List<Segment> segments) => _change([
+    for (final segment in segments) SketchLine(id: _nextId++, segment: segment),
+  ]);
+
   /// 한 번 문질러 지운 선들은 실행 취소도 한 번에 된다.
   void erase(Set<int> ids) {
     final left = [

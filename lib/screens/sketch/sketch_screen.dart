@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app.dart';
 import '../../geometry/snap.dart';
 import '../../models/project.dart';
 import '../../providers/project_provider.dart';
 import '../../providers/sketch_provider.dart';
 import '../../widgets/paper_background.dart';
+import '../../widgets/screen_header.dart';
 import 'sketch_canvas.dart';
 import 'sketch_toolbar.dart';
 
@@ -54,7 +56,18 @@ class SketchScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
               child: Column(
                 children: [
-                  _Header(project: project),
+                  ScreenHeader(
+                    backLabel: '다른 작품 고르기',
+                    project: project,
+                    actions: [
+                      FilledButton.icon(
+                        onPressed: () =>
+                            Navigator.of(context).pushNamed(AppRoutes.pattern),
+                        icon: const Icon(Icons.content_cut_rounded),
+                        label: const Text('조각 나누기'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   Expanded(
                     child: Row(
@@ -73,38 +86,6 @@ class SketchScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.project});
-
-  final Project project;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        TextButton.icon(
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-          label: const Text('다른 작품 고르기'),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            project.name,
-            style: text.headlineSmall,
-            textAlign: TextAlign.end,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 14),
-        Text(project.sizeLabel, style: text.bodyLarge),
-      ],
     );
   }
 }
